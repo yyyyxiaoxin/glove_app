@@ -1,0 +1,83 @@
+#pragma once
+
+#include <QElapsedTimer>
+#include <QQuaternion>
+#include <QSerialPort>
+#include <QTimer>
+#include <QVariant>
+#include <QVector3D>
+#include <QtQml/qqmlregistration.h>
+#include <array>
+
+class GlovePort : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QString portName MEMBER m_portName NOTIFY changed)
+    Q_PROPERTY(QString role MEMBER m_role NOTIFY changed)
+    Q_PROPERTY(bool connected READ connected NOTIFY changed)
+    Q_PROPERTY(QVariantMap status READ status NOTIFY changed)
+    Q_PROPERTY(QVariantList rotations READ rotations NOTIFY changed)
+    Q_PROPERTY(QVariantList readings READ readings NOTIFY changed)
+    Q_PROPERTY(QQuaternion wristTilt READ wristTilt NOTIFY changed)
+    Q_PROPERTY(QVariantList alignedGravity READ alignedGravity NOTIFY changed)
+
+public:
+    explicit GlovePort(QObject *parent = nullptr);
+    bool connected() const { return m_port.isOpen(); }
+    QVariantMap status() const;
+    QVariantList rotations() const;
+    QVariantList readings() const;
+    QQuaternion wristTilt() const;
+    QVariantList alignedGravity() const;
+    Q_INVOKABLE void toggle();
+    Q_INVOKABLE void calibrate();
+    Q_INVOKABLE void calibrateAxes();
+    Q_INVOKABLE void capture();
+    Q_INVOKABLE QString latestAnalysis() const;
+
+signals:
+    void changed();
+    void eventReceived(const QString &type, const QVariantMap &fields);
+
+private:
+    struct Sensor {
+        QQuaternion attitude, neutral;
+        QVector3D bias, gravity;
+        bool calibrated = false;
+        bool aligned = false;
+    };
+
+    struct StationarySamples {
+        QVector3D accelerationMean, gyroMean;
+        double accelerationM2 = 0, gyroM2 = 0;
+        int samples = 0;
+
+        void add(const QVector3D &acceleration, const QVector3D &gyro);
+        bool stable(int minimumSamples) const;
+    };
+
+    void read();
+    void parseLine(QByteArray line);
+    void applyFrame(qint64 scheduled, quint32 sequence, int mask, bool mag, int dropped);
+    bool fresh() const;
+
+    QSerialPort m_port;
+    QTimer m_refresh;
+    QElapsedTimer m_clock;
+    QByteArray m_buffer;
+    std::array<int, 69> m_pendingRaw{};
+    std::array<int, 69> m_raw{};
+    std::array<Sensor, 11> m_sensors{};
+    std::array<StationarySamples, 11> m_stationary{};
+    QString m_portName, m_role, m_error, m_capture = QStringLiteral("等待固件状态");
+    QString m_wifi = QStringLiteral("未收到日志"), m_ble = QStringLiteral("未收到日志");
+    qint64 m_lastReceipt = -1, m_lastScheduled = -1, m_pendingTime = -1, m_healthAt = -1;
+    qint64 m_rateEpoch = 0;
+    int m_rateFrames = 0, m_mask = -1, m_healthMask = -1, m_dropped = 0;
+    int m_frames = 0, m_missing = 0, m_calibrationFrames = 0, m_sync = -1;
+    quint32 m_sequence = 0;
+    double m_rate = 0, m_jitter = 0;
+    bool m_mag = false;
+    bool m_axisCalibration = false;
+};
