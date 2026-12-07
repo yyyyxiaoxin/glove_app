@@ -1,10 +1,15 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(first_try VERSION 0.1 LANGUAGES CXX)
+set(glove_android_version "1.2.1" CACHE STRING "Android version name")
+set(glove_android_version_code 5 CACHE STRING "Android version code")
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Quick QuickControls2 Quick3D Multimedia)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Quick QuickControls2 Quick3D)
+if(NOT ANDROID)
+    find_package(Qt6 6.10 REQUIRED COMPONENTS Multimedia)
+endif()
 
 qt_standard_project_setup(REQUIRES 6.10)
 
@@ -35,9 +40,8 @@ set_source_files_properties(importedcontent/meshes/meshes_0__mesh.mesh PROPERTIE
     QT_RESOURCE_ALIAS meshes/meshes_0__mesh.mesh
 )
 
-if(WIN32)
-    find_package(Qt6 REQUIRED COMPONENTS SerialPort)
-    set(glove_qml GloveDashboard.qml GloveCard.qml GloveHandStatus.qml GloveScene.qml GloveReadings.qml GloveBindings.js
+if(WIN32 OR ANDROID)
+    set(glove_qml GloveCard.qml GloveHandStatus.qml GloveScene.qml GloveBindings.js
         importedcontent/imu_hands/qt/left/LeftHand.qml
         importedcontent/imu_hands/qt/right/RightHand.qml)
     set(glove_meshes
@@ -52,19 +56,39 @@ if(WIN32)
         set_source_files_properties("${mesh}" PROPERTIES QT_RESOURCE_ALIAS "meshes/${mesh_name}")
     endforeach()
     set(glove_sources gloveport.cpp gloveport.h)
+endif()
+
+if(WIN32)
+    find_package(Qt6 REQUIRED COMPONENTS SerialPort)
+    list(APPEND glove_qml GloveDashboard.qml GloveReadings.qml)
     target_link_libraries(appfirst_try PRIVATE Qt6::SerialPort)
+elseif(ANDROID)
+    find_package(Qt6 REQUIRED COMPONENTS Network)
+    list(APPEND glove_qml GloveAndroid.qml Hand3DView.qml ControlPanel.qml
+        MobileButton.qml ProvisionPanel.qml DevicePage.qml CapturePage.qml ButtonControlPanel.qml)
+    list(APPEND glove_sources glovewifi.cpp glovewifi.h gloveprovisioning.cpp gloveprovisioning.h)
+    target_link_libraries(appfirst_try PRIVATE Qt6::Network)
+endif()
+
+if(ANDROID)
+    set(camera_qml)
+    set(camera_sources)
+    set(camera_meshes)
+else()
+    configure_file(desktop/Main.qml.in "${CMAKE_CURRENT_BINARY_DIR}/Main.qml" COPYONLY)
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/Main.qml" PROPERTIES QT_RESOURCE_ALIAS Main.qml)
+    set(camera_qml "${CMAKE_CURRENT_BINARY_DIR}/Main.qml" HandRig.qml LandmarkOverlay.qml importedcontent/DemoHand.qml)
+    set(camera_sources handtracking.cpp handtracking.h)
+    set(camera_meshes importedcontent/meshes/meshes_0__mesh.mesh)
 endif()
 
 qt_add_qml_module(appfirst_try
     URI first_try
     QML_FILES
-        Main.qml
-        HandRig.qml
-        LandmarkOverlay.qml
-        importedcontent/DemoHand.qml
+        ${camera_qml}
         ${glove_qml}
-    RESOURCES importedcontent/meshes/meshes_0__mesh.mesh ${glove_meshes}
-    SOURCES handtracking.cpp handtracking.h ${glove_sources}
+    RESOURCES ${camera_meshes} ${glove_meshes}
+    SOURCES ${camera_sources} ${glove_sources}
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
@@ -78,34 +102,23 @@ set_target_properties(appfirst_try PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 
-target_link_libraries(appfirst_try
-    PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D Qt6::Multimedia
-)
+target_link_libraries(appfirst_try PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D)
+if(NOT ANDROID)
+    target_link_libraries(appfirst_try PRIVATE Qt6::Multimedia)
+endif()
 
 if(ANDROID)
-    target_sources(appfirst_try PRIVATE handtracking_android.cpp)
-
     set(android_package_dir "${CMAKE_CURRENT_BINARY_DIR}/android-package")
-    set(qt_gradle_template "${QT6_INSTALL_PREFIX}/src/android/templates/build.gradle")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${qt_gradle_template}")
-    file(READ "${qt_gradle_template}" android_gradle)
-    string(APPEND android_gradle [=[
-
-dependencies {
-    implementation 'com.google.mediapipe:tasks-vision:0.10.32'
-}
-
-android {
-    androidResources {
-        noCompress += 'task'
-    }
-}
-]=])
-    file(GENERATE OUTPUT "${android_package_dir}/build.gradle" CONTENT "${android_gradle}")
-    set(android_bridge src/org/example/handpose/HandLandmarkerBridge.java)
-    configure_file("android/${android_bridge}" "${android_package_dir}/${android_bridge}" COPYONLY)
-    configure_file(tracking/hand_landmarker.task
-        "${android_package_dir}/assets/hand_landmarker.task" COPYONLY)
+    foreach(bridge IN ITEMS GloveProvisioning)
+        set(android_bridge "src/org/example/handpose/${bridge}.java")
+        configure_file("android/${android_bridge}" "${android_package_dir}/${android_bridge}" COPYONLY)
+    endforeach()
+    set(blufi_dir "${CMAKE_CURRENT_SOURCE_DIR}/android/third_party/espblufi")
+    file(GLOB_RECURSE blufi_sources CONFIGURE_DEPENDS RELATIVE "${blufi_dir}" "${blufi_dir}/blufi/*.java")
+    foreach(source IN LISTS blufi_sources)
+        configure_file("${blufi_dir}/${source}" "${android_package_dir}/src/${source}" COPYONLY)
+    endforeach()
+    configure_file("${blufi_dir}/LICENSE" "${android_package_dir}/assets/licenses/EspBluFi.txt" COPYONLY)
     foreach(density IN ITEMS mdpi hdpi xhdpi xxhdpi xxxhdpi)
         set(android_icon "res/mipmap-${density}/ic_launcher.png")
         configure_file("android/${android_icon}" "${android_package_dir}/${android_icon}" COPYONLY)
@@ -116,8 +129,17 @@ android {
         QT_ANDROID_APP_NAME "手部姿态捕捉"
         QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
         QT_ANDROID_MIN_SDK_VERSION 28
+        QT_ANDROID_TARGET_SDK_VERSION 36
+        QT_ANDROID_VERSION_NAME "${glove_android_version}"
+        QT_ANDROID_VERSION_CODE "${glove_android_version_code}"
     )
-    qt_add_android_permission(appfirst_try NAME android.permission.CAMERA)
+    target_compile_definitions(appfirst_try PRIVATE GLOVE_ANDROID_VERSION="${glove_android_version}")
+    qt_add_android_permission(appfirst_try NAME android.permission.INTERNET)
+    qt_add_android_permission(appfirst_try NAME android.permission.BLUETOOTH ATTRIBUTES maxSdkVersion 30)
+    qt_add_android_permission(appfirst_try NAME android.permission.BLUETOOTH_ADMIN ATTRIBUTES maxSdkVersion 30)
+    qt_add_android_permission(appfirst_try NAME android.permission.ACCESS_FINE_LOCATION ATTRIBUTES maxSdkVersion 30)
+    qt_add_android_permission(appfirst_try NAME android.permission.BLUETOOTH_SCAN ATTRIBUTES usesPermissionFlags neverForLocation)
+    qt_add_android_permission(appfirst_try NAME android.permission.BLUETOOTH_CONNECT)
 else()
     target_sources(appfirst_try PRIVATE handtracking_desktop.cpp)
     target_compile_definitions(appfirst_try PRIVATE

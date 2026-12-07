@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick3D
 import "GloveBindings.js" as Bindings
@@ -8,6 +9,10 @@ View3D {
     required property bool leftHand
     property real zoom: 1
     property real turn: 0
+    property real pitch: 0
+    property point pan: Qt.point(0, 0)
+    property bool mobileLighting: false
+    property color surfaceColor: "#42bfae"
     property real heading: 0
     property bool stableWrist: false
     property bool lockWrist: false
@@ -183,14 +188,15 @@ View3D {
     camera: cameraNode
     environment: SceneEnvironment {
         backgroundMode: SceneEnvironment.Transparent
-        antialiasingMode: SceneEnvironment.MSAA
+        antialiasingMode: scene.mobileLighting ? SceneEnvironment.NoAA : SceneEnvironment.MSAA
         antialiasingQuality: SceneEnvironment.Medium
     }
     Node {
-        position: scene.wristBone
+        position: (scene.wristBone
             ? scene.wristBone.sceneTransform.times(Qt.vector3d(0, 0.055, 0))
-            : Qt.vector3d(0, 0.055, 0)
+            : Qt.vector3d(0, 0.055, 0)).plus(Qt.vector3d(scene.pan.x, scene.pan.y, 0))
         eulerRotation.y: scene.turn
+        eulerRotation.x: scene.pitch
         OrthographicCamera {
             id: cameraNode
             z: 0.35
@@ -198,6 +204,11 @@ View3D {
             clipFar: 2
             horizontalMagnification: Math.max(1, Math.min(scene.width / 0.22, scene.height / 0.23)) * scene.zoom
             verticalMagnification: horizontalMagnification
+        }
+        DirectionalLight {
+            visible: scene.mobileLighting
+            brightness: 1.25
+            ambientColor: "#8a9395"
         }
     }
     DirectionalLight {
@@ -216,6 +227,6 @@ View3D {
             onLoaded: scene.prepareRig(item)
         }
     }
-    Component { id: leftAsset; LeftHand {} }
-    Component { id: rightAsset; RightHand {} }
+    Component { id: leftAsset; LeftHand { mobileLighting: scene.mobileLighting; surfaceColor: scene.surfaceColor } }
+    Component { id: rightAsset; RightHand { mobileLighting: scene.mobileLighting; surfaceColor: scene.surfaceColor } }
 }

@@ -1,0 +1,179 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QtCore
+
+ApplicationWindow {
+    id: window
+    width: 420
+    height: 800
+    visible: true
+    title: qsTr("双手姿态")
+    color: "#eef5f2"
+    font.pixelSize: 14
+    palette.windowText: "#193832"
+    palette.text: "#193832"
+    palette.base: "#f0f6f4"
+    palette.highlight: "#207b6d"
+    palette.highlightedText: "white"
+    property int currentPage: 0
+    property int resetSequence: 0
+    readonly property var titles: [qsTr("采集分析"), qsTr("设备"), qsTr("设置")]
+    readonly property color tint: Qt.hsla(appPreferences.hue, 0.43, 0.89, 1)
+
+    Settings {
+        id: appPreferences
+        category: "AndroidPreview"
+        property real hue: 0.45
+        property int modelMode: 0
+    }
+    GlovePort { id: leftReceiver; role: "left" }
+    GlovePort { id: rightReceiver; role: "right" }
+    GloveWifi {
+        id: receiver
+        left: leftReceiver
+        right: rightReceiver
+        Component.onCompleted: { toggle(); checkUpdate(true) }
+        onUpdateAvailable: updatePopup.open()
+    }
+    GloveProvisioning { id: provisioning }
+
+    header: ToolBar {
+        implicitHeight: 62
+        background: Rectangle { color: "#f8fcfa" }
+        Label {
+            anchors.left: parent.left
+            anchors.leftMargin: 19
+            anchors.verticalCenter: parent.verticalCenter
+            text: window.titles[window.currentPage]
+            font.pixelSize: 27
+            font.bold: true
+        }
+    }
+    footer: ToolBar {
+        implicitHeight: 65
+        background: Rectangle { color: "#f8fcfa" }
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: 8
+            spacing: 8
+            Repeater {
+                model: window.titles
+                delegate: MobileButton {
+                    required property int index
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    text: modelData
+                    primary: window.currentPage === index
+                    onClicked: {
+                        if (window.currentPage !== index) {
+                            window.currentPage = index
+                            stack.replaceCurrentItem([captureScreen, deviceScreen, settingsScreen][index],
+                                                     {}, StackView.ReplaceTransition)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    StackView {
+        id: stack
+        anchors.fill: parent
+        clip: true
+        initialItem: captureScreen
+        replaceEnter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 }
+            NumberAnimation { property: "x"; from: 18; to: 0; duration: 300; easing.type: Easing.OutCubic }
+        }
+        replaceExit: Transition {
+            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 210 }
+        }
+    }
+    Component {
+        id: captureScreen
+        ScrollView {
+            id: scroll
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            CapturePage {
+                id: captureContent
+                x: 14; y: 12
+                width: Math.min(760, scroll.availableWidth - 28)
+                height: implicitHeight
+                wifi: receiver
+            }
+            contentHeight: captureContent.height + 24
+        }
+    }
+    Component {
+        id: deviceScreen
+        ScrollView {
+            id: scroll
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            DevicePage {
+                id: deviceContent
+                x: 14; y: 12
+                width: Math.min(760, scroll.availableWidth - 28)
+                height: implicitHeight
+                leftGlove: leftReceiver
+                rightGlove: rightReceiver
+                wifi: receiver
+                provision: provisioning
+                tint: window.tint
+                modelMode: appPreferences.modelMode
+                resetSequence: window.resetSequence
+            }
+            contentHeight: deviceContent.height + 24
+            Binding {
+                target: scroll.contentItem as Flickable
+                property: "interactive"
+                value: !deviceContent.manipulating
+            }
+        }
+    }
+    Component {
+        id: settingsScreen
+        ScrollView {
+            id: scroll
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ControlPanel {
+                id: settingsContent
+                x: 14; y: 12
+                width: Math.min(760, scroll.availableWidth - 28)
+                height: implicitHeight
+                wifi: receiver
+                preferences: appPreferences
+                onResetView: ++window.resetSequence
+            }
+            contentHeight: settingsContent.height + 24
+        }
+    }
+    Popup {
+        id: updatePopup
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 32, 380)
+        modal: true
+        padding: 18
+        background: Rectangle { color: "white"; radius: 22 }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 200 } }
+        contentItem: ColumnLayout {
+            Label { text: receiver.updateStatus; font.pixelSize: 21; font.bold: true }
+            RowLayout {
+                Layout.fillWidth: true
+                MobileButton { Layout.fillWidth: true; text: qsTr("稍后"); onClicked: updatePopup.close() }
+                MobileButton {
+                    Layout.fillWidth: true
+                    primary: true
+                    text: qsTr("下载")
+                    onClicked: { Qt.openUrlExternally(receiver.updateUrl); updatePopup.close() }
+                }
+            }
+        }
+    }
+}

@@ -4,7 +4,7 @@
 
 ## Windows 双手串口看板
 
-在 Qt Creator 选择 Qt 6.12.1 MinGW 64-bit Kit，编译运行后进入双手看板。默认左手 COM11、右手 COM15，通信参数为 921600、8N1。可编辑串口号。如果 EspCollector 或串口监视器已打开端口，先关闭它，再点击「连接双手」。
+在 Qt Creator 选择 Qt 6.12.1 MinGW 64-bit Kit，编译运行后进入双手看板。默认左手 COM15、右手 COM11，通信参数为 921600、8N1。可编辑串口号。已有安装若保存过端口，请在看板上改为新的端口映射。如果 EspCollector 或串口监视器已打开端口，先关闭它，再点击「连接双手」。
 
 1. 等待 IMU 状态更新。绿色或紫色表示固件报告有效。出现「时钟未同步」时，先确认两只手套已联网并且在同一个 Wi-Fi 信道。当前固件在同步失败时仍会输出健康日志，但会暂停输出姿态帧。
 2. 将手套平放，手背朝上，指尖朝向屏幕，伸直手指。点击「张手归零」并保持静止约三秒。接着保持手指与手掌伸直，绕手腕抬高指尖约 45°，点击「抬指对齐」，再保持静止约三秒。放回平面后，先单独弯食指，再伸直手指转动手腕，核对近中节转动和四指末节联动。
@@ -35,9 +35,60 @@ python -m venv .venv
 
 ## 安卓版
 
-安卓版适用于 Android 9（API 28）及以上的 ARM64 手机。打开应用，点击 **启动摄像头** 并授权。支持前后摄像头切换和镜像预览，竖屏时摄像头和 3D 模型上下排列。MediaPipe 和手部模型随 APK 打包，识别在手机上运行。
+安卓版适用于 Android 9（API 28）及以上的 ARM64 手机。底部提供「采集分析」「设备」「设置」。手机热点接收左右手各 11 路 IMU，与 Windows 版共用姿态融合和骨骼绑定。
 
-重建时，在 POSIX 或 Windows 环境配置 JDK、Android SDK 和与 Qt 版本匹配的 NDK，再用 Qt Creator 的 **Qt 6.12.1 for Android arm64-v8a** Kit 构建。该 Kit 使用 JDK 17、SDK Platform 37、Build Tools 37.0.0 和 NDK 30.0.16248370。命令行也可以用 Android Kit 的 `qt-cmake` 配置，然后构建 `apk` 目标。
+| 文件 | 职责 |
+| --- | --- |
+| `GloveAndroid.qml`、`CapturePage.qml` | 页面导航、云端状态、词语及句子结果、最近十句 |
+| `DevicePage.qml`、`ProvisionPanel.qml` | 双手 3D 预览、传感器详情、校准、折叠式 BluFi 配网 |
+| `Hand3DView.qml`、`GloveScene.qml` | 单指旋转、双指缩放和平移、光照及逐骨骼局部旋转 |
+| `ControlPanel.qml`、`MobileButton.qml` | 通信开关、模型选择、背景色、视角和版本 |
+| `glovewifi.cpp`、`gloveport.cpp` | UDP 配帧、云端结果接收、更新检查；原始 IMU 融合输出 QQuaternion |
+| `gloveprovisioning.cpp`、`android/src/org/example/handpose/GloveProvisioning.java` | BluFi 调用和 Android Keystore 加密密码 |
+
+若另一块设备直接输出四元数，可在 C++ 的 `GlovePort::rotations()` 对接，保持每手索引 0–10 和现有绑定一致。Qt 构造顺序为 `QQuaternion(w, x, y, z)`。输入应转换到应用使用的参考姿态、安装方向及坐标系。当前内置手模使用 Balsam 预处理生成的 QML、Skin 和 mesh。预览任意 GLB 可用 `QtQuick3D.AssetUtils.RuntimeLoader`，可驱动模型仍需验证关节能按名称访问、局部轴一致和蒙皮绑定正确。
+
+更新检查使用公开的 GitHub Releases。发布时增加 CMake 的 `glove_android_version` 和 `glove_android_version_code`，例如 `1.1.1` 和 `3`，用相同签名和包名打包，把 APK 以 `GloveWifi-Android-arm64.apk` 上传到 `v1.1.1` Release。检测到新版会提示下载，Android 在浏览器下载后仍需用户确认安装。原始 1.0 需手动升级一次。持续分发时应保管长期签名密钥。
+
+### 手机和手套的操作顺序
+
+1. 给两只手套刷入带 [Wi-Fi 预览补丁](firmware/wifi-preview/install.ps1) 的对应固件。手机开启蓝牙和 **2.4 GHz 个人热点**，热点选择 WPA2 或兼容模式。
+2. 打开「设备」页，在「蓝牙配网」点击左手或右手扫描并授权。选中 Wi-Fi 后输入密码，可勾选加密保存。同机热点如未出现，可手动输入名称。已经连上热点的手套可跳过配网。Android 9–11 扫描 BLE 时可能还需要开启系统定位。
+3. 「热点数据」会显示收到数据的手套 IP，以及已经匹配的左右手帧数。两只手使用共用的 20 ms 采样时隙，任一手的帧缺失时，应用跳过这一对。
+4. 对左右手分别执行「张手归零」和「抬指对齐」。姿态校准只在本次接收会话内生效。
+
+### 固件补丁
+
+补丁针对 `model_dataupload` 提交 `6ea2b8dea64c99a360b93f508bbd49543d53b0ab`。在应用项目根目录运行以下命令，目标目录是自己的固件检出目录。固件继续使用该项目的本地 `main/test_config.h`。 [固件版本](https://github.com/yyyyxiaoxin/model_dataupload/commit/6ea2b8dea64c99a360b93f508bbd49543d53b0ab)
+
+```powershell
+.\firmware\wifi-preview\install.ps1 -FirmwareRoot 'E:\path\to\model_dataupload'
+```
+
+然后在 **ESP-IDF 6.1** 终端进入固件根目录，分别编译和烧录。下面的端口是本项目使用的左、右手端口。
+
+```powershell
+.\build_flash.ps1 -Hand left -Port COM15
+.\build_flash.ps1 -Hand right -Port COM11
+```
+
+每只手套把单帧 GIM1 UDP 包发到 DHCP 提供的网关 IP，端口为 `48150`。发送在独立任务中执行，队列满时只保留最新的帧。APP 按 GIM1 的左右标记和 `scheduled_us` 配对，UDP 预览用于本机热点内实时渲染。它与现有的 ESP-NOW 同步、串口调试及 HTTPS 采集上传并行运行。 [后端 GIM1 解析版本](https://github.com/yyyyxiaoxin/model_dataupload_backend/commit/d7d02a4656634b9049d58194ce4a5f46f8996ffb)
+
+1.2 起，左手固件将云端就绪状态、采集进度、失败码、句子和结束采集到收到句子的耗时，通过同端口的 `GCL1` 消息发给手机。采集用左手 GPIO4，GPIO5 也可操作。左手须重新烧录。
+
+1.2.1 起，「设备 → 按键操作与映射」可开始或终止采集，并修改左手 GPIO4/5/6 的动作。默认 GPIO4 和 GPIO5 控制采集，GPIO6 停用。映射保存在左手 NVS。选择「模式键（预留）」会记录 GPIO 和按键次数，供后续接入模式切换。手机从热点接口向左手 UDP 48151 发送命令，左手确认后才刷新状态。右手可继续使用现有预览固件。
+
+如需词语和逐词置信度，在对应后端检出目录应用补丁，并按原部署流程重启后端。置信度来自模型所选分段的 `avg_conf`。句子没有独立置信度字段。
+
+```powershell
+python firmware/wifi-preview/extend_backend.py 'E:\path\to\model_dataupload_backend'
+```
+
+配网代码通过官方 Android BluFi 客户端扫描 `BLUFI-Left` 或 `BLUFI-Right`，协商安全模式后写入热点配置，以手套报告成功接入热点为完成条件。 [BluFi 文档](https://documentation.espressif.com/esp-idf/zh_CN/latest/esp32/api-guides/ble/blufi.html) · [官方库及许可证](android/third_party/espblufi/README.md)
+
+### 构建 APK
+
+在 Qt Creator 配置 JDK、Android SDK 和与 Qt 版本匹配的 NDK，再用 **Qt 6.12.1 for Android arm64-v8a** Kit 构建。该 Kit 使用 JDK 17、SDK Platform 37、Build Tools 37.0.0 和 NDK 30.0.16248370。命令行也可以用 Android Kit 的 `qt-cmake` 配置，然后构建 `apk` 目标。
 
 ```powershell
 # 将路径替换为本机的 Qt、JDK 和 Android SDK 路径

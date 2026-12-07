@@ -2,7 +2,9 @@
 
 #include <QElapsedTimer>
 #include <QQuaternion>
+#ifdef Q_OS_WIN
 #include <QSerialPort>
+#endif
 #include <QTimer>
 #include <QVariant>
 #include <QVector3D>
@@ -24,7 +26,7 @@ class GlovePort : public QObject
 
 public:
     explicit GlovePort(QObject *parent = nullptr);
-    bool connected() const { return m_port.isOpen(); }
+    bool connected() const;
     QVariantMap status() const;
     QVariantList rotations() const;
     QVariantList readings() const;
@@ -35,6 +37,11 @@ public:
     Q_INVOKABLE void calibrateAxes();
     Q_INVOKABLE void capture();
     Q_INVOKABLE QString latestAnalysis() const;
+#ifdef Q_OS_ANDROID
+    void setWifiActive(bool active);
+    void ingestWifiFrame(const std::array<int, 69> &raw, qint64 scheduled, quint32 sequence,
+                         int valid, bool mag, const QByteArray &session);
+#endif
 
 signals:
     void changed();
@@ -57,12 +64,20 @@ private:
         bool stable(int minimumSamples) const;
     };
 
+    void reset();
+#ifdef Q_OS_WIN
     void read();
     void parseLine(QByteArray line);
+#endif
     void applyFrame(qint64 scheduled, quint32 sequence, int mask, bool mag, int dropped);
     bool fresh() const;
 
+#ifdef Q_OS_WIN
     QSerialPort m_port;
+#elif defined(Q_OS_ANDROID)
+    bool m_wifiActive = false;
+    QByteArray m_wifiSession;
+#endif
     QTimer m_refresh;
     QElapsedTimer m_clock;
     QByteArray m_buffer;

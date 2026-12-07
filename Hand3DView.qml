@@ -1,0 +1,88 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+Rectangle {
+    id: root
+    required property GlovePort glove
+    required property bool leftHand
+    property color tint: "#e0f4ee"
+    property color surface: "#58cdbc"
+    property real magnification: 1
+    property real yaw: -18
+    property real pitch: -12
+    property real panX: 0
+    property real panY: 0
+    readonly property bool manipulating: orbit.active || pinch.active
+    radius: 23
+    gradient: Gradient {
+        GradientStop { position: 0; color: "#f7fffd" }
+        GradientStop { position: 1; color: root.tint; Behavior on color { ColorAnimation { duration: 320 } } }
+    }
+    function reset() {
+        yaw = -18
+        pitch = -12
+        magnification = 1
+        panX = 0
+        panY = 0
+    }
+    Behavior on yaw { enabled: !root.manipulating; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on pitch { enabled: !root.manipulating; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on magnification { enabled: !root.manipulating; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+    Behavior on panX { enabled: !root.manipulating; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on panY { enabled: !root.manipulating; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+
+    GloveScene {
+        anchors.fill: parent
+        anchors.margins: 6
+        glove: root.glove
+        leftHand: root.leftHand
+        mobileLighting: true
+        surfaceColor: root.surface
+        zoom: root.magnification
+        turn: root.yaw
+        pitch: root.pitch
+        pan: Qt.point(root.panX, root.panY)
+    }
+    Label {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: 13
+        text: root.leftHand ? qsTr("左手") : qsTr("右手")
+        color: "#24544d"
+        font.weight: Font.DemiBold
+    }
+    DragHandler {
+        id: orbit
+        target: null
+        maximumPointCount: 1
+        onTranslationChanged: (delta) => {
+            if (active && !pinch.active) {
+                root.yaw -= delta.x * 0.65
+                root.pitch = Math.max(-85, Math.min(85, root.pitch + delta.y * 0.55))
+            }
+        }
+    }
+    PinchHandler {
+        id: pinch
+        target: null
+        onScaleChanged: (delta) => {
+            if (active)
+                root.magnification = Math.max(0.65, Math.min(2.6, root.magnification * delta))
+        }
+        onTranslationChanged: (delta) => {
+            if (active) {
+                const unit = 0.23 / Math.max(1, root.height * root.magnification)
+                const limit = 0.09
+                root.panX = Math.max(-limit, Math.min(limit, root.panX - delta.x * unit))
+                root.panY = Math.max(-limit, Math.min(limit, root.panY + delta.y * unit))
+            }
+        }
+    }
+    WheelHandler {
+        target: null
+        onWheel: event => {
+            root.magnification = Math.max(0.65, Math.min(2.6, root.magnification * Math.exp(event.angleDelta.y / 750)))
+            event.accepted = true
+        }
+    }
+}

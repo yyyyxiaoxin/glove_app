@@ -4,12 +4,16 @@ import QtQuick3D
 Node {
     id: root
     objectName: "Root"
+    property bool mobileLighting: false
+    property color surfaceColor: "#5dd1bf"
 
     // Resources
     PrincipledMaterial {
         id: hand_Jade_material
         objectName: "Hand Jade"
-        baseColor: "#ff5dd1bf"
+        baseColor: root.surfaceColor
+        emissiveFactor: root.mobileLighting ? Qt.vector3d(0.09, 0.16, 0.15) : Qt.vector3d(0, 0, 0)
+        metalness: 0
         roughness: 0.41999998688697815
         cullMode: PrincipledMaterial.NoCulling
         alphaMode: PrincipledMaterial.Opaque

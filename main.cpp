@@ -21,6 +21,8 @@ int main(int argc, char *argv[])
     engine.loadFromModule("first_try",
                           app.arguments().contains(QStringLiteral("--camera"))
                               ? "Main" : "GloveDashboard");
+#elif defined(Q_OS_ANDROID)
+    engine.loadFromModule("first_try", "GloveAndroid");
 #else
     engine.loadFromModule("first_try", "Main");
 #endif

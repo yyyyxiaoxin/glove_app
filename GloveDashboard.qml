@@ -37,8 +37,8 @@ ApplicationWindow {
     Settings {
         id: preferences
         category: "GloveDashboard"
-        property string leftPort: "COM11"
-        property string rightPort: "COM15"
+        property string leftPort: "COM15"
+        property string rightPort: "COM11"
         property bool shortcuts: true
         property bool confirmRecording: false
         property int recordKey: 0

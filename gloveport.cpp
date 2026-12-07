@@ -17,6 +17,7 @@ float accelCountsPerG(int channel)
     return channel == 10 ? 8192.0f : 4096.0f;
 }
 
+#ifdef Q_OS_WIN
 QVariantMap fields(const QString &line)
 {
     static const QRegularExpression keyValue(QStringLiteral(R"((\w+)=([^\s]+))"));
@@ -31,6 +32,7 @@ QVariantMap fields(const QString &line)
         result.insert(QStringLiteral("text"), line.sliced(text + 6));
     return result;
 }
+#endif
 }
 
 void GlovePort::StationarySamples::add(const QVector3D &acceleration, const QVector3D &gyro)
@@ -54,6 +56,7 @@ bool GlovePort::StationarySamples::stable(int minimumSamples) const
 GlovePort::GlovePort(QObject *parent) : QObject(parent)
 {
     m_clock.start();
+#ifdef Q_OS_WIN
     connect(&m_port, &QSerialPort::readyRead, this, &GlovePort::read);
     connect(&m_port, &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
         if (error == QSerialPort::NoError || error == QSerialPort::TimeoutError)
@@ -63,6 +66,7 @@ GlovePort::GlovePort(QObject *parent) : QObject(parent)
             m_port.close();
         emit changed();
     });
+#endif
     m_refresh.setInterval(50);
     connect(&m_refresh, &QTimer::timeout, this, [this] {
         const auto now = m_clock.elapsed();
@@ -79,6 +83,15 @@ GlovePort::GlovePort(QObject *parent) : QObject(parent)
             emit changed();
     });
     m_refresh.start();
+}
+
+bool GlovePort::connected() const
+{
+#ifdef Q_OS_WIN
+    return m_port.isOpen();
+#else
+    return m_wifiActive;
+#endif
 }
 
 bool GlovePort::fresh() const
@@ -180,12 +193,8 @@ QVariantList GlovePort::alignedGravity() const
     return result;
 }
 
-void GlovePort::toggle()
+void GlovePort::reset()
 {
-    if (connected()) {
-        m_calibrationFrames = 0;
-        m_port.close();
-    } else {
         m_buffer.clear();
         m_error.clear();
         m_sensors = {};
@@ -196,6 +205,16 @@ void GlovePort::toggle()
         m_rate = m_jitter = 0;
         m_ble = m_wifi = tr("未收到日志");
         m_capture = tr("等待固件状态");
+}
+
+void GlovePort::toggle()
+{
+#ifdef Q_OS_WIN
+    if (connected()) {
+        m_calibrationFrames = 0;
+        m_port.close();
+    } else {
+        reset();
         m_port.setPortName(m_portName.trimmed());
         m_port.setBaudRate(921600);
         m_port.setDataBits(QSerialPort::Data8);
@@ -205,7 +224,33 @@ void GlovePort::toggle()
         m_port.open(QIODevice::ReadWrite);
     }
     emit changed();
+#endif
 }
+
+#ifdef Q_OS_ANDROID
+void GlovePort::setWifiActive(bool active)
+{
+    reset();
+    m_wifiActive = active;
+    m_wifiSession.clear();
+    emit changed();
+}
+
+void GlovePort::ingestWifiFrame(const std::array<int, 69> &raw, qint64 scheduled,
+                               quint32 sequence, int valid, bool mag, const QByteArray &session)
+{
+    if (!m_wifiActive)
+        return;
+    if (m_wifiSession != session) {
+        reset();
+        m_wifiSession = session;
+    }
+    if (m_lastScheduled >= scheduled)
+        return;
+    m_pendingRaw = raw;
+    applyFrame(scheduled, sequence, valid, mag, 0);
+}
+#endif
 
 void GlovePort::calibrate()
 {
@@ -231,12 +276,15 @@ void GlovePort::calibrateAxes()
 
 void GlovePort::capture()
 {
+#ifdef Q_OS_WIN
     if (connected() && m_role == QStringLiteral("left") && m_port.write("record\n") != 7) {
         m_error = tr("无法发送录制命令");
         emit changed();
     }
+#endif
 }
 
+#ifdef Q_OS_WIN
 void GlovePort::read()
 {
     m_buffer += m_port.readAll();
@@ -352,6 +400,8 @@ void GlovePort::parseLine(QByteArray line)
         }
     }
 }
+
+#endif
 
 void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool mag, int dropped)
 {

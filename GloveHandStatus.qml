@@ -7,6 +7,7 @@ import "GloveBindings.js" as Bindings
 GloveCard {
     id: panel
     required property GlovePort glove
+    property bool showSerialDetails: true
     readonly property var values: glove.status
     readonly property var bindings: Bindings.bonesFor(glove.role === "left")
     readonly property var bodyParts: ({
@@ -78,14 +79,15 @@ GloveCard {
 
     Label {
         Layout.fillWidth: true
+        visible: panel.showSerialDetails
         text: qsTr("蓝牙配网") + "  " + panel.values.ble + "   ·   " + panel.values.wifi
         color: "#56656d"
         wrapMode: Text.Wrap
     }
     Label {
         Layout.fillWidth: true
-        text: qsTr("采集") + "  " + panel.values.capture
-              + "   ·   " + qsTr("姿态校准") + " " + panel.values.calibrated + "/11"
+        text: (panel.showSerialDetails ? qsTr("采集") + "  " + panel.values.capture + "   ·   " : "")
+              + qsTr("姿态校准") + " " + panel.values.calibrated + "/11"
               + "   ·   " + qsTr("轴向对齐") + " " + panel.values.aligned + "/11"
               + (panel.values.streaming
                  ? "   ·   " + (panel.values.mag ? qsTr("磁场数据有效") : qsTr("磁场数据无效")) : "")
