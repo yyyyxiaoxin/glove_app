@@ -1,5 +1,6 @@
 package org.example.handpose;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -13,8 +14,15 @@ import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
@@ -42,10 +50,12 @@ import blufi.espressif.response.BlufiStatusResponse;
 import blufi.espressif.response.BlufiScanResult;
 
 /** Owns a single user-selected provisioning operation on Android's UI thread. */
-@SuppressLint("MissingPermission") // Qt requests runtime Bluetooth access before calling start.
+@SuppressLint("MissingPermission") // begin() checks the relevant Android runtime permissions.
 public final class GloveProvisioning {
     private final Context context;
+    private final WeakReference<GloveActivity> activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private int permissionRequest; // Main thread only; invalidates stale permission callbacks.
     private BluetoothLeScanner scanner;
     private ScanCallback scan;
     private BlufiClient client;
@@ -65,6 +75,7 @@ public final class GloveProvisioning {
 
     public GloveProvisioning(Context context) {
         this.context = context.getApplicationContext();
+        this.activity = new WeakReference<>(context instanceof GloveActivity owner ? owner : null);
     }
 
     public String state() {
@@ -109,12 +120,62 @@ public final class GloveProvisioning {
     }
 
     public void start(String name, String ssid, String password, boolean remember) {
-        state = "scanning";
-        handler.post(() -> begin(name, ssid, password, remember));
+        state = "requesting-permission";
+        handler.post(() -> {
+            final int request = ++permissionRequest;
+            String[] permissions = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
+                    : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+            GloveActivity owner = activity.get();
+            if (owner == null) {
+                finish("permission-unavailable");
+                return;
+            }
+            owner.requestGlovePermissions(permissions, granted -> {
+                if (request != permissionRequest)
+                    return; // Cancelled while the system dialog was open.
+                if (!granted) {
+                    finish("permission");
+                    return;
+                }
+                for (String permission : permissions) {
+                    if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                        finish("permission");
+                        return;
+                    }
+                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    LocationManager location = context.getSystemService(LocationManager.class);
+                    if (location == null || !location.isLocationEnabled()) {
+                        finish("location-off");
+                        return;
+                    }
+                }
+                state = "scanning";
+                begin(name, ssid, password, remember);
+            });
+        });
+    }
+
+    public void openPermissionSettings() {
+        handler.post(() -> {
+            Intent intent = state.equals("location-off")
+                    ? new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                    : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.getPackageName(), null));
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+    }
+
+    public boolean usesNearbyPermission() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
     }
 
     public void cancel() {
-        handler.post(() -> finish("idle"));
+        handler.post(() -> {
+            permissionRequest++;
+            finish("idle");
+        });
     }
 
     private void begin(String name, String ssid, String password, boolean remember) {

@@ -1,7 +1,6 @@
 #include "gloveprovisioning.h"
 
 #include <QCoreApplication>
-#include <QPermissions>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <algorithm>
@@ -53,25 +52,14 @@ bool GloveProvisioning::begin(const QString &hand, const QString &ssid, const QS
         m_hand = hand == QStringLiteral("right") ? 1 : 0;
         if (scan)
             m_networks.clear();
-        QBluetoothPermission permission;
-        permission.setCommunicationModes(QBluetoothPermission::Access);
-        m_waitingPermission = true;
-        update(tr("等待蓝牙权限"), true);
-        qApp->requestPermission(permission, this, [this, ssid, password, remember](const QPermission &result) {
-            m_waitingPermission = false;
-            if (result.status() != Qt::PermissionStatus::Granted) {
-                update(tr("请在系统设置中允许蓝牙扫描和连接"), false);
-                return;
-            }
-            const auto name = QJniObject::fromString(m_hand ? QStringLiteral("BLUFI-Right")
-                                                          : QStringLiteral("BLUFI-Left"));
-            const auto network = QJniObject::fromString(ssid);
-            const auto secret = QJniObject::fromString(password);
-            m_bridge.callMethod<void>("start", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V",
-                                      name.object(), network.object(), secret.object(), jboolean(remember));
-            m_poll.start();
-            refresh();
-        });
+        const auto name = QJniObject::fromString(m_hand ? QStringLiteral("BLUFI-Right")
+                                                       : QStringLiteral("BLUFI-Left"));
+        const auto network = QJniObject::fromString(ssid);
+        const auto secret = QJniObject::fromString(password);
+        m_bridge.callMethod<void>("start", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V",
+                                  name.object(), network.object(), secret.object(), jboolean(remember));
+        m_poll.start();
+        refresh();
         return true;
     }
     emit changed();
@@ -82,6 +70,12 @@ void GloveProvisioning::cancel()
 {
     if (m_busy && !m_waitingPermission)
         m_bridge.callMethod<void>("cancel");
+}
+
+void GloveProvisioning::openPermissionSettings()
+{
+    if (m_bridge.isValid() && m_permissionSettingsAvailable && !m_busy)
+        m_bridge.callMethod<void>("openPermissionSettings");
 }
 
 void GloveProvisioning::update(const QString &message, bool busy)
@@ -96,6 +90,13 @@ void GloveProvisioning::update(const QString &message, bool busy)
 void GloveProvisioning::refresh()
 {
     const auto state = m_bridge.callObjectMethod("state", "()Ljava/lang/String;").toString();
+    m_waitingPermission = state == QStringLiteral("requesting-permission");
+    m_permissionSettingsAvailable = state == QStringLiteral("permission") || state == QStringLiteral("location-off");
+    if (m_waitingPermission) {
+        return update(m_bridge.callMethod<jboolean>("usesNearbyPermission")
+                          ? tr("请在系统弹窗中允许附近设备")
+                          : tr("请在系统弹窗中允许位置权限"), true);
+    }
     if (state == QStringLiteral("scanning"))
         return update(tr("正在扫描手套"), true);
     if (state == QStringLiteral("connecting"))
@@ -128,7 +129,13 @@ void GloveProvisioning::refresh()
     else if (state == QStringLiteral("timeout"))
         update(tr("配网超时，请检查手套、热点名称和密码"), false);
     else if (state == QStringLiteral("permission"))
-        update(tr("无法访问手机蓝牙，检查系统权限"), false);
+        update(m_bridge.callMethod<jboolean>("usesNearbyPermission")
+                   ? tr("请在应用权限中允许附近设备，再点扫描")
+                   : tr("请在应用权限中允许位置信息，再点扫描"), false);
+    else if (state == QStringLiteral("permission-unavailable"))
+        update(tr("暂时无法打开授权窗口，请返回应用后重试"), false);
+    else if (state == QStringLiteral("location-off"))
+        update(tr("此 Android 版本需要开启系统定位才能扫描手套"), false);
     else if (state == QStringLiteral("disconnected"))
         update(tr("手套蓝牙已断开"), false);
     else

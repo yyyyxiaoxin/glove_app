@@ -14,6 +14,7 @@ class GloveProvisioning : public QObject
     Q_PROPERTY(QString leftStatus READ leftStatus NOTIFY changed)
     Q_PROPERTY(QString rightStatus READ rightStatus NOTIFY changed)
     Q_PROPERTY(QVariantList networks READ networks NOTIFY changed)
+    Q_PROPERTY(bool permissionSettingsAvailable READ permissionSettingsAvailable NOTIFY changed)
 
 public:
     explicit GloveProvisioning(QObject *parent = nullptr);
@@ -22,11 +23,13 @@ public:
     QString leftStatus() const { return m_status[0]; }
     QString rightStatus() const { return m_status[1]; }
     QVariantList networks() const { return m_networks; }
+    bool permissionSettingsAvailable() const { return m_permissionSettingsAvailable; }
     Q_INVOKABLE bool start(const QString &hand, const QString &ssid, const QString &password, bool remember);
     Q_INVOKABLE bool scan(const QString &hand);
     Q_INVOKABLE QString savedPassword(const QString &ssid) const;
     Q_INVOKABLE void forgetPassword(const QString &ssid);
     Q_INVOKABLE void cancel();
+    Q_INVOKABLE void openPermissionSettings();
 
 signals:
     void changed();
@@ -43,4 +46,5 @@ private:
     int m_hand = 0;
     bool m_busy = false;
     bool m_waitingPermission = false;
+    bool m_permissionSettingsAvailable = false;
 };

@@ -32,13 +32,13 @@ Node {
         objectName: "PrincipledMaterial"
         baseColorMap: _0_texture
         metalnessMap: _1_texture
-        metalnessChannel: Material.B
         roughnessMap: _1_texture
+        metalnessChannel: Material.B
         roughnessChannel: Material.G
         metalness: 0.4
-        roughness: 1
         emissiveMap: _0_texture
         emissiveFactor: Qt.vector3d(0.28, 0.28, 0.28)
+        roughness: 1
         normalMap: _2_texture
         cullMode: PrincipledMaterial.NoCulling
         alphaMode: PrincipledMaterial.Opaque

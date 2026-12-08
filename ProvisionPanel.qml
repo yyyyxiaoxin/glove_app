@@ -55,6 +55,11 @@ GloveCard {
             onClicked: panel.selectNetwork("")
         }
         MobileButton {
+            text: qsTr("打开权限设置")
+            visible: panel.provision.permissionSettingsAvailable && !panel.provision.busy
+            onClicked: panel.provision.openPermissionSettings()
+        }
+        MobileButton {
             text: qsTr("取消")
             visible: panel.provision.busy
             onClicked: panel.provision.cancel()

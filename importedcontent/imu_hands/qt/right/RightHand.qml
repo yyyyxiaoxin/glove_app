@@ -6,9 +6,9 @@ Node {
     objectName: "Root"
 
     // Resources
-    property url textureData: "maps/base-color.png"
-    property url textureData8: "maps/roughness.png"
-    property url textureData10: "maps/normal.png"
+    property url textureData: "maps/right/base-color.jpg"
+    property url textureData8: "maps/right/metallic-roughness.png"
+    property url textureData10: "maps/right/normal.png"
     Texture {
         id: _0_texture
         generateMipmaps: true
@@ -28,15 +28,19 @@ Node {
         source: root.textureData10
     }
     PrincipledMaterial {
-        id: skin_and_nails_material
-        objectName: "Skin and nails"
+        id: principledMaterial_material
+        objectName: "PrincipledMaterial"
         baseColorMap: _0_texture
+        metalnessMap: _1_texture
         roughnessMap: _1_texture
-        metalness: 0
-        roughness: 1
+        metalnessChannel: Material.B
         roughnessChannel: Material.G
+        metalness: 0.4
+        emissiveMap: _0_texture
+        emissiveFactor: Qt.vector3d(0.28, 0.28, 0.28)
+        roughness: 1
         normalMap: _2_texture
-        normalStrength: 0.5799999833106995
+        cullMode: PrincipledMaterial.NoCulling
         alphaMode: PrincipledMaterial.Opaque
     }
     Skin {
@@ -61,21 +65,21 @@ Node {
         ]
         inverseBindPoses: [
             Qt.matrix4x4(0.999663, 0, -0.0259653, 0, -0.0259653, 0, -0.999663, 0, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.994988, 0, -0.0999987, 0.0126998, -0.0999987, 0, -0.994988, -0.0736391, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.994988, 0, -0.0999987, 0.0126998, -0.0999987, 0, -0.994988, -0.0986391, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.994988, 0, -0.0999986, 0.0126999, -0.0999986, 0, -0.994988, -0.120639, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.977715, 0, 0.209939, -0.0158954, 0.209939, 0, -0.977715, -0.0688719, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.977715, 0, 0.209939, -0.0158953, 0.209939, 0, -0.977715, -0.0908719, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.977715, 0, 0.209938, -0.0158954, 0.209938, 0, -0.977715, -0.110872, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(1, 0, 3.72529e-09, 0.002, 3.72529e-09, 0, -1, -0.077, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(1, 0, 0, 0.002, -4.44089e-16, 0, -1, -0.102, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(1, 0, 0, 0.002, -4.44089e-16, 0, -1, -0.126, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.995942, 0, 0.0899947, -0.00936546, 0.0899947, 0, -0.995942, -0.0741437, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.995942, 0, 0.0899947, -0.00936546, 0.0899947, 0, -0.995942, -0.0981437, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.995942, 0, 0.0899949, -0.00936545, 0.0899949, 0, -0.995942, -0.120144, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.611162, 0, -0.791505, -0.00609159, -0.791505, 0, -0.611162, -0.036289, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.611162, 0, -0.791505, -0.00609158, -0.791505, 0, -0.611162, -0.055289, 0, 1, 0, 0, 0, 0, 0, 1),
-            Qt.matrix4x4(0.611162, 0, -0.791505, -0.00609158, -0.791505, 0, -0.611162, -0.078289, 0, 1, 0, 0, 0, 0, 0, 1)
+            Qt.matrix4x4(0.994988, 0, -0.0999987, 0.019325, -0.0999987, 0, -0.994988, -0.0554787, 0, 1, 0, -0.000632139, 0, 0, 0, 1),
+            Qt.matrix4x4(0.994988, 0, -0.0999987, 0.0158239, -0.0999987, 0, -0.994988, -0.0934117, 0, 1, 0, -0.00823325, 0, 0, 0, 1),
+            Qt.matrix4x4(0.994988, 0, -0.0999986, 0.0157201, -0.0999986, 0, -0.994988, -0.116123, 0, 1, 0, 0.00700758, 0, 0, 0, 1),
+            Qt.matrix4x4(0.977715, 0, 0.209939, -0.00923437, 0.209939, 0, -0.977715, -0.0558317, 0, 1, 0, -0.00318299, 0, 0, 0, 1),
+            Qt.matrix4x4(0.977715, 0, 0.209939, -0.0102839, 0.209939, 0, -0.977715, -0.0804474, 0, 1, 0, 0.00411433, 0, 0, 0, 1),
+            Qt.matrix4x4(0.977715, 0, 0.209938, -0.00588506, 0.209938, 0, -0.977715, -0.0994586, 0, 1, 0, 0.00442184, 0, 0, 0, 1),
+            Qt.matrix4x4(1, 0, 3.72529e-09, 0.00495518, 3.72529e-09, 0, -1, -0.0576039, 0, 1, 0, -0.00274357, 0, 0, 0, 1),
+            Qt.matrix4x4(1, 0, 0, 0.00619397, -4.44089e-16, 0, -1, -0.0950775, 0, 1, 0, -0.00638571, 0, 0, 0, 1),
+            Qt.matrix4x4(1, 0, 0, 0.00588427, -4.44089e-16, 0, -1, -0.119544, 0, 1, 0, 0.0113592, 0, 0, 0, 1),
+            Qt.matrix4x4(0.995942, 0, 0.0899947, -0.00510602, 0.0899947, 0, -0.995942, -0.0570562, 0, 1, 0, -0.00858286, 0, 0, 0, 1),
+            Qt.matrix4x4(0.995942, 0, 0.0899947, -0.00299338, 0.0899947, 0, -0.995942, -0.09076, 0, 1, 0, 0.000829336, 0, 0, 0, 1),
+            Qt.matrix4x4(0.995942, 0, 0.0899949, -0.000341879, 0.0899949, 0, -0.995942, -0.11322, 0, 1, 0, 0.0115603, 0, 0, 0, 1),
+            Qt.matrix4x4(0.611162, 0, -0.791505, 0.000788127, -0.791505, 0, -0.611162, -0.0385192, 0, 1, 0, -0.0135726, 0, 0, 0, 1),
+            Qt.matrix4x4(0.611162, 0, -0.791505, -0.00980203, -0.791505, 0, -0.611162, -0.0607825, 0, 1, 0, -0.00258799, 0, 0, 0, 1),
+            Qt.matrix4x4(0.611162, 0, -0.791505, -0.0251706, -0.791505, 0, -0.611162, -0.0824313, 0, 1, 0, 0.0225924, 0, 0, 0, 1)
         ]
     }
 
@@ -89,7 +93,7 @@ Node {
             source: "meshes/right_Hand_Surface_mesh.mesh"
             skin: skin
             materials: [
-                skin_and_nails_material
+                principledMaterial_material
             ]
         }
         Node {
@@ -100,18 +104,18 @@ Node {
             Node {
                 id: index1
                 objectName: "Index1"
-                position: Qt.vector3d(-0.0181238, 0.072495, 0)
+                position: Qt.vector3d(-0.0233844, 0.0538935, 0.000632139)
                 rotation: Qt.quaternion(0.999312, 0, 0, 0.0370905)
                 Node {
                     id: index2
                     objectName: "Index2"
-                    position: Qt.vector3d(0, 0.025, 0)
+                    position: Qt.vector3d(0.0035011, 0.037933, 0.00760111)
                     rotation: Qt.quaternion(1, 0, 0, -3.72529e-09)
                     scale: Qt.vector3d(1, 1, 1)
                     Node {
                         id: index3
                         objectName: "Index3"
-                        position: Qt.vector3d(1.86265e-09, 0.022, 0)
+                        position: Qt.vector3d(0.000103748, 0.0227115, -0.0152408)
                         rotation: Qt.quaternion(1, 0, 0, -5.21541e-08)
                     }
                 }
@@ -119,18 +123,18 @@ Node {
             Node {
                 id: little1
                 objectName: "Little1"
-                position: Qt.vector3d(0.0316517, 0.0631995, 0)
+                position: Qt.vector3d(0.0221099, 0.0520922, 0.00318299)
                 rotation: Qt.quaternion(0.992959, 0, 0, -0.118461)
                 Node {
                     id: little2
                     objectName: "Little2"
-                    position: Qt.vector3d(1.86265e-09, 0.022, 0)
+                    position: Qt.vector3d(0.00104957, 0.0246157, -0.00729732)
                     rotation: Qt.quaternion(1, 0, 0, -1.04308e-07)
                     scale: Qt.vector3d(1, 1, 1)
                     Node {
                         id: little3
                         objectName: "Little3"
-                        position: Qt.vector3d(1.86265e-09, 0.02, 0)
+                        position: Qt.vector3d(-0.00439892, 0.0190112, -0.000307506)
                         rotation: Qt.quaternion(1, 0, 0, 2.6077e-07)
                     }
                 }
@@ -138,36 +142,36 @@ Node {
             Node {
                 id: middle1
                 objectName: "Middle1"
-                position: Qt.vector3d(0, 0.077026, 0)
+                position: Qt.vector3d(-0.00345781, 0.0577132, 0.00274357)
                 rotation: Qt.quaternion(0.999916, 0, 0, -0.0129837)
                 scale: Qt.vector3d(1, 1, 1)
                 Node {
                     id: middle2
                     objectName: "Middle2"
-                    position: Qt.vector3d(-1.47149e-10, 0.025, 0)
+                    position: Qt.vector3d(-0.00123879, 0.0374735, 0.00364214)
                     rotation: Qt.quaternion(1, 0, 0, 1.86265e-09)
                     Node {
                         id: middle3
                         objectName: "Middle3"
-                        position: Qt.vector3d(0, 0.024, 0)
+                        position: Qt.vector3d(0.000309699, 0.0244662, -0.0177449)
                     }
                 }
             }
             Node {
                 id: ring1
                 objectName: "Ring1"
-                position: Qt.vector3d(0.0178901, 0.07256, 0)
+                position: Qt.vector3d(0.0116801, 0.0560808, 0.00858286)
                 rotation: Qt.quaternion(0.998316, 0, 0, -0.0580098)
                 Node {
                     id: ring2
                     objectName: "Ring2"
-                    position: Qt.vector3d(1.86265e-09, 0.024, 0)
+                    position: Qt.vector3d(-0.00211264, 0.0337038, -0.00941219)
                     rotation: Qt.quaternion(1, 0, 0, 3.72529e-09)
                     scale: Qt.vector3d(1, 1, 1)
                     Node {
                         id: ring3
                         objectName: "Ring3"
-                        position: Qt.vector3d(9.31323e-10, 0.022, 0)
+                        position: Qt.vector3d(-0.00265148, 0.0224605, -0.0107309)
                         rotation: Qt.quaternion(1, 0, 0, -6.14673e-08)
                     }
                 }
@@ -175,19 +179,19 @@ Node {
             Node {
                 id: thumb1
                 objectName: "Thumb1"
-                position: Qt.vector3d(-0.0242905, 0.02764, 0)
+                position: Qt.vector3d(-0.0303644, 0.0237141, 0.0135726)
                 rotation: Qt.quaternion(0.903191, 0, 0, 0.429239)
                 scale: Qt.vector3d(1, 1, 1)
                 Node {
                     id: thumb2
                     objectName: "Thumb2"
-                    position: Qt.vector3d(0, 0.019, 0)
+                    position: Qt.vector3d(0.0105902, 0.0222632, -0.0109846)
                     rotation: Qt.quaternion(1, 0, 0, -2.98023e-08)
                     scale: Qt.vector3d(1, 1, 1)
                     Node {
                         id: thumb3
                         objectName: "Thumb3"
-                        position: Qt.vector3d(3.72529e-09, 0.023, 0)
+                        position: Qt.vector3d(0.0153686, 0.0216488, -0.0251804)
                         rotation: Qt.quaternion(1, 0, 0, -8.9407e-08)
                         scale: Qt.vector3d(1, 1, 1)
                     }
