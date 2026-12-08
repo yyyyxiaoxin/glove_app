@@ -64,14 +64,21 @@ void GloveWifi::setHand(int index, GlovePort *hand)
 
 void GloveWifi::toggle()
 {
-    if (listening()) {
+    setListening(!listening());
+}
+
+void GloveWifi::setListening(bool enabled)
+{
+    if (enabled == listening())
+        return;
+    m_error.clear();
+    if (!enabled) {
         m_socket.close();
         m_refresh.stop();
         m_buttonTimeout.stop();
         m_buttonRequest = 0;
         m_buttonStatus.clear();
     } else {
-        m_error.clear();
         m_cloudSeen = -1;
         m_pending = {};
         m_addresses = {};
@@ -83,7 +90,7 @@ void GloveWifi::toggle()
         if (m_socket.bind(QHostAddress::AnyIPv4, previewPort))
             m_refresh.start();
         else
-            m_error = m_socket.errorString();
+            m_error = tr("无法监听 UDP %1：%2").arg(previewPort).arg(m_socket.errorString());
     }
     for (auto &hand : m_hands) {
         if (hand)

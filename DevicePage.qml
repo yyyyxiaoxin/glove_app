@@ -64,7 +64,8 @@ ColumnLayout {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: gloveTile.online ? qsTr("热点已连接") : qsTr("等待连接")
+                            text: gloveTile.online ? qsTr("已收到姿态帧")
+                                : page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
                             color: gloveTile.online ? "#218465" : "#646f75"
                             font.pixelSize: 12
                         }

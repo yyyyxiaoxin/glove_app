@@ -18,9 +18,15 @@ ColumnLayout {
             Switch {
                 id: listen
                 checked: panel.wifi.listening
-                onToggled: panel.wifi.toggle()
+                onToggled: {
+                    panel.wifi.setListening(checked)
+                    // If bind fails, restore the switch to the actual socket state.
+                    checked = Qt.binding(() => panel.wifi.listening)
+                }
                 indicator: Rectangle {
                     implicitWidth: 47; implicitHeight: 27; radius: 14
+                    x: listen.leftPadding
+                    y: listen.topPadding + (listen.availableHeight - height) / 2
                     color: listen.checked ? "#268473" : "#a3b1ac"
                     Behavior on color { ColorAnimation { duration: 220 } }
                     Rectangle {
@@ -33,6 +39,17 @@ ColumnLayout {
             }
         }
         Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("UDP 48150 · GIM1 · 双手同步 50 Hz") }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: panel.wifi.status.error ? "#aa403a" : "#52616b"
+            text: panel.wifi.status.error || (!panel.wifi.listening ? qsTr("本机接收已关闭")
+                : panel.wifi.status.paired ? qsTr("正在接收双手同步帧")
+                : !panel.wifi.status.leftSeen && !panel.wifi.status.rightSeen ? qsTr("本机已监听，未收到手套姿态帧")
+                : !panel.wifi.status.leftSeen ? qsTr("已收到右手帧，等待左手")
+                : !panel.wifi.status.rightSeen ? qsTr("已收到左手帧，等待右手")
+                : qsTr("已收到左右手帧，等待时钟配对"))
+        }
     }
     GloveCard {
         title: qsTr("模型与视角")

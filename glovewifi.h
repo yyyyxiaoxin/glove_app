@@ -32,6 +32,7 @@ public:
     bool listening() const { return m_socket.state() == QAbstractSocket::BoundState; }
     QVariantMap status() const;
     Q_INVOKABLE void toggle();
+    Q_INVOKABLE void setListening(bool enabled);
     QString appVersion() const;
     QVariantMap cloud() const;
     bool buttonPending() const { return m_buttonRequest != 0; }

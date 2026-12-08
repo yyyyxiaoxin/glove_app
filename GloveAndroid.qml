@@ -34,7 +34,7 @@ ApplicationWindow {
         id: receiver
         left: leftReceiver
         right: rightReceiver
-        Component.onCompleted: { toggle(); checkUpdate(true) }
+        Component.onCompleted: { setListening(true); checkUpdate(true) }
         onUpdateAvailable: updatePopup.open()
     }
     GloveProvisioning { id: provisioning }
