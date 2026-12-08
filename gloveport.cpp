@@ -11,10 +11,40 @@ constexpr int allChannels = 0x7ff;
 constexpr int calibrationFrames = 150;
 constexpr float standardGravity = 9.80665f;
 constexpr float gyroCountsPerDegreePerSecond = 16.4f;
+constexpr float accelerationRmsLimit = 0.045f; // g
+constexpr float gyroRmsLimit = 3.0f; // degrees per second
 
-float accelCountsPerG(int channel)
+struct AccelerometerCalibration {
+    float bias[3];
+    float countsPerG[3];
+};
+
+// Six static poses of this project's right glove, checked against a separate COM11 capture.
+// IMU6 uses nominal coefficients because the vertical poses had excessive motion/noise.
+constexpr AccelerometerCalibration rightAccelerometers[] = {
+    {{94.95f, -37.59f, 670.85f}, {4088.81f, 4114.11f, 4127.76f}},
+    {{160.99f, -103.85f, 73.18f}, {4098.43f, 4090.71f, 4112.14f}},
+    {{47.52f, 81.43f, 1109.88f}, {4108.76f, 4119.54f, 4149.73f}},
+    {{203.72f, 17.27f, 721.14f}, {4073.08f, 4098.77f, 4156.49f}},
+    {{142.19f, 51.21f, 717.50f}, {4078.81f, 4090.57f, 4137.25f}},
+    {{43.61f, -24.33f, 706.01f}, {4107.80f, 4081.01f, 4146.09f}},
+    {{0, 0, 0}, {4096, 4096, 4096}},
+    {{69.88f, 22.24f, 639.61f}, {4074.01f, 4093.38f, 4130.35f}},
+    {{239.03f, 61.18f, 1355.64f}, {4101.68f, 4094.79f, 4197.77f}},
+    {{110.96f, 70.60f, 502.97f}, {4092.98f, 4102.09f, 4106.71f}},
+    {{-91.51f, -116.06f, 6.79f}, {8193.05f, 8208.69f, 8267.49f}},
+};
+
+QVector3D accelerationInG(const int *raw, int channel, bool rightHand)
 {
-    return channel == 10 ? 8192.0f : 4096.0f;
+    if (!rightHand) {
+        const float countsPerG = channel == 10 ? 8192.0f : 4096.0f;
+        return QVector3D(raw[0], raw[1], raw[2]) / countsPerG;
+    }
+    const auto &c = rightAccelerometers[channel];
+    return QVector3D((raw[0] - c.bias[0]) / c.countsPerG[0],
+                     (raw[1] - c.bias[1]) / c.countsPerG[1],
+                     (raw[2] - c.bias[2]) / c.countsPerG[2]);
 }
 
 #ifdef Q_OS_WIN
@@ -49,8 +79,27 @@ void GlovePort::StationarySamples::add(const QVector3D &acceleration, const QVec
 bool GlovePort::StationarySamples::stable(int minimumSamples) const
 {
     return samples >= minimumSamples
-        && accelerationM2 / samples <= 0.045 * 0.045
-        && gyroM2 / samples <= 3.0 * 3.0;
+        && accelerationM2 / samples <= accelerationRmsLimit * accelerationRmsLimit
+        && gyroM2 / samples <= gyroRmsLimit * gyroRmsLimit;
+}
+
+QString GlovePort::StationarySamples::rejectionReason(int minimumSamples) const
+{
+    if (validSamples < minimumSamples)
+        return tr("有效帧 %1/%2，至少需要 %3").arg(validSamples).arg(calibrationFrames).arg(minimumSamples);
+    if (samples < minimumSamples)
+        return tr("重力范围内 %1/%2 帧，平均加速度 %3 m/s²")
+            .arg(samples).arg(calibrationFrames)
+            .arg(accelerationMagnitudeSum * standardGravity / validSamples, 0, 'f', 2);
+
+    QStringList reasons;
+    const double accelerationRms = std::sqrt(accelerationM2 / samples);
+    const double gyroRms = std::sqrt(gyroM2 / samples);
+    if (accelerationRms > accelerationRmsLimit)
+        reasons.append(tr("加速度波动 %1 m/s²").arg(accelerationRms * standardGravity, 0, 'f', 2));
+    if (gyroRms > gyroRmsLimit)
+        reasons.append(tr("角速度波动 %1 °/s").arg(gyroRms, 0, 'f', 2));
+    return reasons.join(QStringLiteral("，"));
 }
 
 GlovePort::GlovePort(QObject *parent) : QObject(parent)
@@ -145,17 +194,20 @@ QVariantList GlovePort::readings() const
     QVariantList result;
     if (!fresh())
         return result;
+    const bool rightHand = m_role == QStringLiteral("right");
     for (int channel = 0; channel < 11; ++channel) {
         if (!(m_mask & (1 << channel))) {
             result.append(QVariant{});
             continue;
         }
         QVariantList raw, converted, corrected;
+        const auto acceleration = accelerationInG(m_raw.data() + channel * 6, channel, rightHand)
+                                  * standardGravity;
         for (int axis = 0; axis < 6; ++axis) {
             const int value = m_raw[channel * 6 + axis];
             raw.append(value);
             const float physical = axis < 3
-                ? value / accelCountsPerG(channel) * standardGravity
+                ? acceleration[axis]
                 : value / gyroCountsPerDegreePerSecond;
             converted.append(physical);
             if (axis >= 3 && m_sensors[channel].calibrated)
@@ -431,24 +483,30 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
     ++m_frames;
     const float dt = interval > 0 && interval <= 100000 ? interval / 1000000.0f : 0;
     const QVector3D up(0, 0, 1);
+    const bool rightHand = m_role == QStringLiteral("right");
     for (int i = 0; i < 11; ++i) {
         if (!(mask & (1 << i)))
             continue;
         auto &sensor = m_sensors[i];
         const int k = i * 6;
-        const QVector3D accel = QVector3D(m_raw[k], m_raw[k+1], m_raw[k+2])
-            / accelCountsPerG(i);
+        const auto accel = accelerationInG(m_raw.data() + k, i, rightHand);
         const QVector3D gyro = QVector3D(m_raw[k+3], m_raw[k+4], m_raw[k+5])
             / gyroCountsPerDegreePerSecond;
-        const bool gravityReliable = std::abs(accel.length() - 1.0f) < 0.18f;
+        const float magnitude = accel.length();
+        const bool gravityReliable = std::abs(magnitude - 1.0f) < 0.18f;
         if (gravityReliable
             && (i != 10 || sensor.neutral.rotatedVector(accel.normalized()).z() > -0.9f)) {
             const auto gravity = accel.normalized();
             sensor.gravity = sensor.gravity.isNull() ? gravity
                 : (sensor.gravity * 0.8f + gravity * 0.2f).normalized();
         }
-        if (m_calibrationFrames > 0 && gravityReliable)
-            m_stationary[i].add(accel, gyro);
+        if (m_calibrationFrames > 0) {
+            auto &samples = m_stationary[i];
+            ++samples.validSamples;
+            samples.accelerationMagnitudeSum += magnitude;
+            if (gravityReliable)
+                samples.add(accel, gyro);
+        }
         if (sensor.calibrated && dt > 0) {
             const auto angularVelocity = gyro - sensor.bias;
             const auto speed = angularVelocity.length();
@@ -481,7 +539,7 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
             auto &sensor = m_sensors[i];
             const auto &samples = m_stationary[i];
             if (!samples.stable(calibrationFrames * 9 / 10)) {
-                rejected.append(QStringLiteral("IMU%1").arg(i));
+                rejected.append(tr("IMU%1（%2）").arg(i).arg(samples.rejectionReason(calibrationFrames * 9 / 10)));
                 continue;
             }
             if (m_axisCalibration) {
@@ -525,8 +583,7 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
             return;
         }
         if (!rejected.isEmpty())
-            m_error = tr("本次未更新 %1。请恢复原来的平放姿势，并保持静止。")
-                .arg(rejected.join(QStringLiteral("、")));
+            m_error = tr("本次未更新\n%1").arg(rejected.join(u'\n'));
         if (!largeBias.isEmpty()) {
             if (!m_error.isEmpty())
                 m_error += u'\n';

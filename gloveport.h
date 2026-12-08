@@ -58,10 +58,13 @@ private:
     struct StationarySamples {
         QVector3D accelerationMean, gyroMean;
         double accelerationM2 = 0, gyroM2 = 0;
+        double accelerationMagnitudeSum = 0;
+        int validSamples = 0;
         int samples = 0;
 
         void add(const QVector3D &acceleration, const QVector3D &gyro);
         bool stable(int minimumSamples) const;
+        QString rejectionReason(int minimumSamples) const;
     };
 
     void reset();
