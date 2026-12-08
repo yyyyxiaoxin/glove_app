@@ -3,8 +3,9 @@ import QtQuick.Controls.Basic
 
 Rectangle {
     id: root
-    required property GlovePort glove
-    required property bool leftHand
+    required property GlovePort leftGlove
+    required property GlovePort rightGlove
+    required property int viewMode
     property color tint: "#e0f4ee"
     property real magnification: 1
     property real yaw: -18
@@ -31,10 +32,12 @@ Rectangle {
     Behavior on panY { enabled: !root.manipulating; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
     GloveScene {
+        id: scene
         anchors.fill: parent
         anchors.margins: 6
-        glove: root.glove
-        leftHand: root.leftHand
+        glove: root.viewMode === 2 ? root.rightGlove : root.leftGlove
+        leftHand: root.viewMode !== 2
+        rightGlove: root.viewMode === 0 ? root.rightGlove : null
         mobileLighting: true
         zoom: root.magnification
         turn: root.yaw
@@ -45,7 +48,8 @@ Rectangle {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: 13
-        text: root.leftHand ? qsTr("左手") : qsTr("右手")
+        visible: root.viewMode !== 0
+        text: root.viewMode === 1 ? qsTr("左手") : qsTr("右手")
         color: "#24544d"
         font.weight: Font.DemiBold
     }
@@ -69,7 +73,7 @@ Rectangle {
         }
         onTranslationChanged: (delta) => {
             if (active) {
-                const unit = 0.23 / Math.max(1, root.height * root.magnification)
+                const unit = 1 / Math.max(1, scene.pixelsPerMeter)
                 const limit = 0.09
                 root.panX = Math.max(-limit, Math.min(limit, root.panX - delta.x * unit))
                 root.panY = Math.max(-limit, Math.min(limit, root.panY + delta.y * unit))

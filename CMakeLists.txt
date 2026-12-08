@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(first_try VERSION 0.1 LANGUAGES CXX)
-set(glove_android_version "1.2.6" CACHE STRING "Android version name")
-set(glove_android_version_code 10 CACHE STRING "Android version code")
+set(glove_android_version "1.2.7" CACHE STRING "Android version name")
+set(glove_android_version_code 11 CACHE STRING "Android version code")
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -41,7 +41,7 @@ set_source_files_properties(importedcontent/meshes/meshes_0__mesh.mesh PROPERTIE
 )
 
 if(WIN32 OR ANDROID)
-    set(glove_qml GloveCard.qml GloveHandStatus.qml GloveScene.qml GloveBindings.js
+    set(glove_qml GloveCard.qml GloveHandStatus.qml GloveScene.qml GloveRig.qml GloveBindings.js
         importedcontent/imu_hands/qt/left/LeftHand.qml
         importedcontent/imu_hands/qt/right/RightHand.qml)
     set(glove_meshes

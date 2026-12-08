@@ -161,39 +161,25 @@ ColumnLayout {
         active: page.section === 1
         visible: active
         sourceComponent: ColumnLayout {
-            readonly property bool manipulating: leftView.manipulating || rightView.manipulating
+            readonly property bool manipulating: handView.manipulating
             MobileSegments {
                 Layout.fillWidth: true
                 labels: [qsTr("双手"), qsTr("左手"), qsTr("右手")]
                 currentIndex: page.viewMode
                 onActivated: index => page.viewMode = index
             }
-            RowLayout {
+            Hand3DView {
+                id: handView
                 Layout.fillWidth: true
-                Hand3DView {
-                    id: leftView
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 360
-                    visible: page.viewMode !== 2
-                    glove: page.leftGlove
-                    leftHand: true
-                    tint: page.tint
-                }
-                Hand3DView {
-                    id: rightView
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 360
-                    visible: page.viewMode !== 1
-                    glove: page.rightGlove
-                    leftHand: false
-                    tint: "#eae3fa"
-                }
+                Layout.preferredHeight: 360
+                leftGlove: page.leftGlove
+                rightGlove: page.rightGlove
+                viewMode: page.viewMode
+                tint: page.viewMode === 2 ? "#eae3fa" : page.tint
             }
             MobileButton {
                 text: qsTr("重置视角")
-                onClicked: { leftView.reset(); rightView.reset() }
+                onClicked: handView.reset()
             }
         }
     }
