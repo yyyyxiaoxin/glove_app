@@ -10,7 +10,7 @@ ApplicationWindow {
     height: 800
     visible: true
     title: qsTr("双手姿态")
-    color: "#eef5f2"
+    color: "#eff1f3"
     font.pixelSize: 14
     palette.windowText: "#193832"
     palette.text: "#193832"
@@ -41,7 +41,7 @@ ApplicationWindow {
 
     header: ToolBar {
         implicitHeight: 62
-        background: Rectangle { color: "#f8fcfa" }
+        background: Rectangle { color: window.color }
         Label {
             anchors.left: parent.left
             anchors.leftMargin: 19
@@ -53,20 +53,21 @@ ApplicationWindow {
     }
     footer: ToolBar {
         implicitHeight: 65
-        background: Rectangle { color: "#f8fcfa" }
+        background: Rectangle { color: window.color }
         RowLayout {
             anchors.fill: parent
             anchors.margins: 8
             spacing: 8
             Repeater {
                 model: window.titles
-                delegate: MobileButton {
+                delegate: MobileNavButton {
                     required property int index
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     text: modelData
-                    primary: window.currentPage === index
+                    iconIndex: index
+                    selected: window.currentPage === index
                     onClicked: {
                         if (window.currentPage !== index) {
                             window.currentPage = index
@@ -124,7 +125,11 @@ ApplicationWindow {
                 provision: provisioning
                 tint: window.tint
                 modelMode: appPreferences.modelMode
-                resetSequence: window.resetSequence
+                onSectionChanged: {
+                    const flick = scroll.contentItem as Flickable
+                    if (flick)
+                        flick.contentY = flick.originY
+                }
             }
             contentHeight: deviceContent.height + 24
             Binding {
