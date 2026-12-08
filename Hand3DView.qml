@@ -6,7 +6,6 @@ Rectangle {
     required property GlovePort glove
     required property bool leftHand
     property color tint: "#e0f4ee"
-    property color surface: "#58cdbc"
     property real magnification: 1
     property real yaw: -18
     property real pitch: -12
@@ -37,7 +36,6 @@ Rectangle {
         glove: root.glove
         leftHand: root.leftHand
         mobileLighting: true
-        surfaceColor: root.surface
         zoom: root.magnification
         turn: root.yaw
         pitch: root.pitch

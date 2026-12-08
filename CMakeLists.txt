@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(first_try VERSION 0.1 LANGUAGES CXX)
-set(glove_android_version "1.2.4" CACHE STRING "Android version name")
-set(glove_android_version_code 8 CACHE STRING "Android version code")
+set(glove_android_version "1.2.5" CACHE STRING "Android version name")
+set(glove_android_version_code 9 CACHE STRING "Android version code")
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -54,6 +54,11 @@ if(WIN32 OR ANDROID)
     foreach(mesh IN LISTS glove_meshes)
         get_filename_component(mesh_name "${mesh}" NAME)
         set_source_files_properties("${mesh}" PROPERTIES QT_RESOURCE_ALIAS "meshes/${mesh_name}")
+    endforeach()
+    foreach(map IN ITEMS base-color.png roughness.png normal.png)
+        set(map_path "importedcontent/imu_hands/qt/maps/${map}")
+        set_source_files_properties("${map_path}" PROPERTIES QT_RESOURCE_ALIAS "maps/${map}")
+        list(APPEND glove_meshes "${map_path}")
     endforeach()
     set(glove_sources gloveport.cpp gloveport.h)
 endif()

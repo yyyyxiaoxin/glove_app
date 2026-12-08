@@ -12,7 +12,6 @@ View3D {
     property real pitch: 0
     property point pan: Qt.point(0, 0)
     property bool mobileLighting: false
-    property color surfaceColor: "#42bfae"
     property real heading: 0
     property bool stableWrist: false
     property bool lockWrist: false
@@ -202,7 +201,7 @@ View3D {
             z: 0.35
             clipNear: 0.005
             clipFar: 2
-            horizontalMagnification: Math.max(1, Math.min(scene.width / 0.22, scene.height / 0.23)) * scene.zoom
+            horizontalMagnification: Math.max(1, Math.min(scene.width / 0.22, scene.height / 0.25)) * scene.zoom
             verticalMagnification: horizontalMagnification
         }
         DirectionalLight {
@@ -227,6 +226,6 @@ View3D {
             onLoaded: scene.prepareRig(item)
         }
     }
-    Component { id: leftAsset; LeftHand { mobileLighting: scene.mobileLighting; surfaceColor: scene.surfaceColor } }
-    Component { id: rightAsset; RightHand { mobileLighting: scene.mobileLighting; surfaceColor: scene.surfaceColor } }
+    Component { id: leftAsset; LeftHand {} }
+    Component { id: rightAsset; RightHand {} }
 }

@@ -4,22 +4,43 @@ import QtQuick3D
 Node {
     id: root
     objectName: "Root"
-    property bool mobileLighting: false
-    property color surfaceColor: "#5dd1bf"
 
     // Resources
+    property url textureData: "maps/base-color.png"
+    property url textureData8: "maps/roughness.png"
+    property url textureData10: "maps/normal.png"
+    Texture {
+        id: _0_texture
+        generateMipmaps: true
+        mipFilter: Texture.Linear
+        source: root.textureData
+    }
+    Texture {
+        id: _1_texture
+        generateMipmaps: true
+        mipFilter: Texture.Linear
+        source: root.textureData8
+    }
+    Texture {
+        id: _2_texture
+        generateMipmaps: true
+        mipFilter: Texture.Linear
+        source: root.textureData10
+    }
     PrincipledMaterial {
-        id: hand_Jade_material
-        objectName: "Hand Jade"
-        baseColor: root.surfaceColor
-        emissiveFactor: root.mobileLighting ? Qt.vector3d(0.09, 0.16, 0.15) : Qt.vector3d(0, 0, 0)
+        id: skin_and_nails_material
+        objectName: "Skin and nails"
+        baseColorMap: _0_texture
+        roughnessMap: _1_texture
         metalness: 0
-        roughness: 0.41999998688697815
-        cullMode: PrincipledMaterial.NoCulling
+        roughness: 1
+        roughnessChannel: Material.G
+        normalMap: _2_texture
+        normalStrength: 0.5799999833106995
         alphaMode: PrincipledMaterial.Opaque
     }
     Skin {
-        id: handSkin
+        id: skin
         joints: [
             wrist,
             index1,
@@ -66,9 +87,9 @@ Node {
             id: left_Hand_Mesh
             objectName: "Left Hand Mesh"
             source: "meshes/left_Hand_Surface_mesh.mesh"
-            skin: handSkin
+            skin: skin
             materials: [
-                hand_Jade_material
+                skin_and_nails_material
             ]
         }
         Node {

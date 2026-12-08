@@ -189,7 +189,6 @@ ColumnLayout {
                     glove: page.rightGlove
                     leftHand: false
                     tint: "#eae3fa"
-                    surface: "#aa8fe3"
                 }
             }
             MobileButton {
