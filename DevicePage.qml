@@ -110,47 +110,37 @@ ColumnLayout {
         Item {
             id: cards
             Layout.fillWidth: true
-            Layout.maximumWidth: 390
-            Layout.alignment: Qt.AlignHCenter
-            implicitHeight: rowHeight + gap + wideHeight
+            implicitHeight: side
+            z: 1
             readonly property int gap: 10
-            readonly property real halfWidth: (width - gap) / 2
-            readonly property real rowHeight: halfWidth
-            readonly property int wideHeight: 138
+            readonly property real side: (width - gap) / 2
             readonly property var order: {
-                const values = page.cardOrder.split(",")
-                return values.length === 3 && ["0", "1", "2"].every(id => values.includes(id))
-                    ? values : ["0", "1", "2"]
+                // Ignore the wide card ID in layouts saved by earlier versions.
+                const squares = page.cardOrder.split(",").filter(id => id === "0" || id === "1")
+                return squares.length === 2 && squares[0] !== squares[1] ? squares : ["0", "1"]
             }
             property Item draggedCard: null
             property int dropSlot: -1
 
             function slotAt(point) {
-                if (point.y >= rowHeight + gap / 2)
-                    return 2
+                // The gap above the full-width card still belongs to the square row.
+                if (point.y < -page.spacing || point.y >= side + page.spacing)
+                    return -1
                 return point.x < width / 2 ? 0 : 1
             }
 
-            function commit(card) {
-                if (dropSlot !== card.slot) {
-                    const next = order.slice()
-                    next.splice(card.slot, 1)
-                    next.splice(dropSlot, 0, String(card.cardId))
-                    page.cardOrderCommitted(next.join(","))
-                }
+            function commit() {
+                if (dropSlot >= 0 && dropSlot !== draggedCard.slot)
+                    page.cardOrderCommitted(order.slice().reverse().join(","))
             }
 
             Rectangle {
-                visible: cards.draggedCard !== null
-                z: 1
-                x: cards.dropSlot === 1 ? cards.halfWidth + cards.gap : 0
-                y: cards.dropSlot === 2 ? cards.rowHeight + cards.gap : 0
-                width: cards.dropSlot === 2 ? cards.width : cards.halfWidth
-                height: cards.dropSlot === 2 ? cards.wideHeight : cards.rowHeight
-                color: "#19267b66"
+                visible: cards.draggedCard !== null && cards.dropSlot >= 0
+                x: cards.dropSlot === 1 ? cards.side + cards.gap : 0
+                width: cards.side
+                height: width
+                color: "#162c4039"
                 radius: 22
-                border.color: "#26816a"
-                border.width: 2
             }
 
             Repeater {
@@ -189,62 +179,66 @@ ColumnLayout {
                     }
                 }
             }
-            ReorderCard {
-                id: dataTile
-                text: qsTr("双手数据")
-                cardId: 2
-                padding: 13
-                onClicked: page.openImuDetails()
-                contentItem: ColumnLayout {
-                    spacing: 9
-                    RowLayout {
-                        Label { Layout.fillWidth: true; text: dataTile.text; font.pixelSize: 16; font.bold: true }
-                        Label { text: "›"; color: "#63717a"; font.pixelSize: 18 }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Repeater {
-                            model: [page.leftGlove, page.rightGlove]
-                            delegate: ColumnLayout {
-                                id: summary
-                                required property int index
-                                required property GlovePort modelData
-                                readonly property var metrics: modelData.status
+        }
+        Button {
+            id: dataTile
+            text: qsTr("双手数据")
+            Layout.fillWidth: true
+            implicitHeight: 208
+            padding: 16
+            scale: down ? 0.98 : 1
+            Behavior on scale { NumberAnimation { duration: 245; easing.type: Easing.OutBack } }
+            onClicked: page.openImuDetails()
+            background: Rectangle { color: "white"; radius: 22 }
+            contentItem: ColumnLayout {
+                spacing: 9
+                RowLayout {
+                    Label { Layout.fillWidth: true; text: dataTile.text; font.pixelSize: 17; font.bold: true }
+                    Label { text: "›"; color: "#63717a"; font.pixelSize: 20 }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Repeater {
+                        model: [page.leftGlove, page.rightGlove]
+                        delegate: ColumnLayout {
+                            id: summary
+                            required property int index
+                            required property GlovePort modelData
+                            readonly property var metrics: modelData.status
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: 3
+                            Label {
+                                text: (summary.index ? qsTr("右") : qsTr("左")) + "  "
+                                    + (summary.metrics.known ? summary.metrics.valid : "—") + "/11"
+                                font.pixelSize: 21
+                                font.bold: true
+                            }
+                            Label {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                spacing: 3
-                                Label {
-                                    text: (summary.index ? qsTr("右") : qsTr("左")) + "  "
-                                        + (summary.metrics.known ? summary.metrics.valid : "—") + "/11"
-                                    font.pixelSize: 17
-                                    font.bold: true
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.Wrap
-                                    text: qsTr("归零 %1/11\n对齐 %2/11")
-                                        .arg(summary.metrics.calibrated).arg(summary.metrics.aligned)
-                                    color: "#566569"
-                                    font.pixelSize: 10
-                                }
+                                wrapMode: Text.Wrap
+                                text: qsTr("归零 %1/11\n对齐 %2/11")
+                                    .arg(summary.metrics.calibrated).arg(summary.metrics.aligned)
+                                color: "#566569"
+                                font.pixelSize: 12
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 7
+                                radius: 4
+                                color: "#edf1f2"
                                 Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 7
+                                    height: parent.height
+                                    width: parent.width * summary.metrics.valid / 11
                                     radius: 4
-                                    color: "#edf1f2"
-                                    Rectangle {
-                                        height: parent.height
-                                        width: parent.width * summary.metrics.valid / 11
-                                        radius: 4
-                                        color: summary.index ? "#7262ad" : "#278675"
-                                        Behavior on width { NumberAnimation { duration: 250 } }
-                                    }
+                                    color: summary.index ? "#7262ad" : "#278675"
+                                    Behavior on width { NumberAnimation { duration: 250 } }
                                 }
                             }
                         }
                     }
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; visible: dataTile.width > 200; text: qsTr("查看 22 路 IMU 实时数据"); color: "#48665f"; font.pixelSize: 12 }
                 }
+                Label { text: qsTr("查看 22 路 IMU 实时数据"); color: "#48665f"; font.pixelSize: 12 }
             }
         }
     }
@@ -253,33 +247,35 @@ ColumnLayout {
         required property int cardId
         readonly property int slot: cards.order.indexOf(String(cardId))
         readonly property bool lifted: cards.draggedCard === card
-        x: slot === 1 ? cards.halfWidth + cards.gap : 0
-        y: slot === 2 ? cards.rowHeight + cards.gap : 0
-        width: slot === 2 ? cards.width : cards.halfWidth
-        height: slot === 2 ? cards.wideHeight : cards.rowHeight
-        z: lifted ? 2 : 0
-        scale: lifted ? 1.045 : 1
-        Behavior on scale { NumberAnimation { duration: 145; easing.type: Easing.OutCubic } }
-        transform: Translate {
-            x: card.lifted ? reorder.offset.x : 0
-            y: card.lifted ? reorder.offset.y : 0
+        readonly property int previewSlot: cards.draggedCard && cards.dropSlot >= 0 && !lifted
+            ? 1 - cards.dropSlot : slot
+        x: lifted ? reorder.dragPosition.x : previewSlot * (cards.side + cards.gap)
+        y: lifted ? reorder.dragPosition.y : 0
+        width: cards.side
+        height: width
+        z: lifted ? 2 : 1
+        Behavior on x {
+            enabled: !card.lifted
+            NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+        }
+        Behavior on y {
+            enabled: !card.lifted
+            NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
         }
         background: Rectangle {
             radius: 22
             color: card.lifted || reorder.pressed ? "#f2f8f5" : "white"
-            border.width: card.lifted ? 1 : 0
-            border.color: "#a5c9ba"
         }
         MouseArea {
             id: reorder
             anchors.fill: parent
-            property point pressPoint
-            property point offset
+            property point grabOffset
+            property point dragPosition
             property bool held: false
             preventStealing: card.lifted
             onPressed: mouse => {
-                pressPoint = mapToItem(cards, mouse.x, mouse.y)
-                offset = Qt.point(0, 0)
+                grabOffset = Qt.point(mouse.x, mouse.y)
+                dragPosition = Qt.point(card.x, card.y)
                 held = false
             }
             onPressAndHold: {
@@ -291,13 +287,14 @@ ColumnLayout {
             onPositionChanged: mouse => {
                 if (card.lifted) {
                     const point = mapToItem(cards, mouse.x, mouse.y)
-                    offset = Qt.point(point.x - pressPoint.x, point.y - pressPoint.y)
+                    dragPosition = Qt.point(point.x - grabOffset.x, point.y - grabOffset.y)
                     cards.dropSlot = cards.slotAt(point)
                 }
             }
-            onReleased: {
+            onReleased: mouse => {
                 if (card.lifted) {
-                    cards.commit(card)
+                    cards.dropSlot = cards.slotAt(mapToItem(cards, mouse.x, mouse.y))
+                    cards.commit()
                     cards.draggedCard = null
                 }
             }

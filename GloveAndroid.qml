@@ -36,7 +36,7 @@ ApplicationWindow {
         category: "AndroidPreview"
         property real hue: 0.45
         property int modelMode: 0
-        property string deviceCardOrder: "0,1,2"
+        property string deviceCardOrder: "0,1"
     }
     GlovePort { id: leftReceiver; role: "left" }
     GlovePort { id: rightReceiver; role: "right" }
