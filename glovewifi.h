@@ -19,7 +19,8 @@ class GloveWifi : public QObject
     Q_PROPERTY(QString updateUrl MEMBER m_updateUrl NOTIFY changed)
     Q_PROPERTY(bool checkingUpdate MEMBER m_checkingUpdate NOTIFY changed)
     Q_PROPERTY(QVariantMap cloud READ cloud NOTIFY changed)
-    Q_PROPERTY(QVariantList history MEMBER m_history NOTIFY changed)
+    Q_PROPERTY(QVariantList history MEMBER m_history NOTIFY historyChanged)
+    Q_PROPERTY(QVariantList linkHistory MEMBER m_linkHistory NOTIFY linkHistoryChanged)
     Q_PROPERTY(bool buttonPending READ buttonPending NOTIFY changed)
     Q_PROPERTY(QString buttonStatus READ buttonStatus NOTIFY changed)
 
@@ -44,6 +45,8 @@ public:
 
 signals:
     void changed();
+    void historyChanged();
+    void linkHistoryChanged();
     void updateAvailable();
 
 private:
@@ -77,6 +80,7 @@ private:
     bool m_checkingUpdate = false;
     QVariantMap m_cloud;
     QVariantList m_history;
+    QVariantList m_linkHistory;
     qint64 m_cloudSeen = -1;
     QTimer m_buttonTimeout;
     quint32 m_buttonRequest = 0;

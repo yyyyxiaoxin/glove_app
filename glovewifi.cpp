@@ -35,7 +35,9 @@ bool isPreviewSession(const QByteArray &session)
 GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
 {
     m_clock.start();
-    m_history = QSettings().value(QStringLiteral("cloud/history")).toList();
+    const QSettings settings;
+    m_history = settings.value(QStringLiteral("cloud/history")).toList();
+    m_linkHistory = settings.value(QStringLiteral("cloud/linkHistory")).toList();
     connect(&m_socket, &QUdpSocket::readyRead, this, &GloveWifi::read);
     connect(&m_socket, &QUdpSocket::errorOccurred, this, [this] {
         m_error = m_socket.errorString();
@@ -244,19 +246,37 @@ void GloveWifi::readCloud(const QByteArray &payload, const QString &address)
     }
     const auto session = event.value(QStringLiteral("session")).toString();
     auto result = event.value(QStringLiteral("result")).toMap();
-    if (!result.value(QStringLiteral("text")).toString().isEmpty()) {
+    bool newTranslation = false;
+    if (!session.isEmpty() && !result.value(QStringLiteral("text")).toString().isEmpty()) {
         result.insert(QStringLiteral("session"), session);
         auto previous = std::find_if(m_history.begin(), m_history.end(), [&session](const QVariant &item) {
             return item.toMap().value(QStringLiteral("session")).toString() == session;
         });
         if (previous == m_history.end()) {
-            result.insert(QStringLiteral("received"), QDateTime::currentDateTime().toString(QStringLiteral("MM-dd HH:mm:ss")));
+            result.insert(QStringLiteral("received"), QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
             m_history.prepend(result);
-            while (m_history.size() > 10)
-                m_history.removeLast();
             QSettings().setValue(QStringLiteral("cloud/history"), m_history);
+            newTranslation = true;
         }
     }
+    const auto phase = event.value(QStringLiteral("phase"));
+    const auto ready = event.value(QStringLiteral("ready"));
+    const auto error = event.value(QStringLiteral("error"));
+    if (session != m_cloud.value(QStringLiteral("session")).toString()
+        || phase != m_cloud.value(QStringLiteral("phase"))
+        || ready != m_cloud.value(QStringLiteral("ready"))
+        || error != m_cloud.value(QStringLiteral("error")) || newTranslation) {
+        QVariantMap entry{{QStringLiteral("received"), QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))},
+                          {QStringLiteral("session"), session}, {QStringLiteral("phase"), phase},
+                          {QStringLiteral("ready"), ready}, {QStringLiteral("error"), error}};
+        if (newTranslation && result.contains(QStringLiteral("latency_ms")))
+            entry.insert(QStringLiteral("latency_ms"), result.value(QStringLiteral("latency_ms")));
+        m_linkHistory.prepend(entry);
+        QSettings().setValue(QStringLiteral("cloud/linkHistory"), m_linkHistory);
+        emit linkHistoryChanged();
+    }
+    if (newTranslation)
+        emit historyChanged();
     if (m_cloud != event) {
         m_cloud = event;
         emit changed();
