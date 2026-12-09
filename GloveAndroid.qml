@@ -130,12 +130,13 @@ ApplicationWindow {
                         color: menuButton.down || mainMenu.visible ? "#dce0e3" : "transparent"
                     }
                     contentItem: Item {
-                        Column {
+                        Grid {
                             anchors.centerIn: parent
-                            spacing: 4
+                            columns: 2
+                            spacing: 5
                             Repeater {
-                                model: 3
-                                delegate: Rectangle { width: 20; height: 2; radius: 1; color: "#193832" }
+                                model: 4
+                                delegate: Rectangle { width: 3; height: 3; radius: 1.5; color: "#193832" }
                             }
                         }
                     }
@@ -144,8 +145,32 @@ ApplicationWindow {
                         x: menuButton.width - width
                         y: menuButton.height
                         width: 160
+                        padding: 5
+                        background: Item {
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.topMargin: 3
+                                anchors.bottomMargin: -3
+                                radius: 15
+                                color: "#120b1920"
+                            }
+                            Rectangle { anchors.fill: parent; radius: 14; color: "white" }
+                        }
                         MenuItem {
+                            id: calibrationEntry
+                            implicitHeight: 45
+                            leftPadding: 12
                             text: qsTr("设备校准")
+                            contentItem: Label {
+                                text: calibrationEntry.text
+                                color: "#202624"
+                                verticalAlignment: Text.AlignVCenter
+                                font.pixelSize: 15
+                            }
+                            background: Rectangle {
+                                radius: 10
+                                color: calibrationEntry.highlighted || calibrationEntry.down ? "#eff1f3" : "transparent"
+                            }
                             onTriggered: if (pages.depth === 1 && !pages.busy) pages.pushItem(calibrationScreen)
                         }
                     }

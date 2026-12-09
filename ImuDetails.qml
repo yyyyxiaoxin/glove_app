@@ -10,19 +10,10 @@ Page {
     required property color surfaceColor
     signal back()
     property int selectedChannel: 0
-    property int metric: 0
-    property real metricPosition: 0
     property int viewIndex: 0
     property real viewPosition: 0
 
     function clamp(value) { return Math.max(0, Math.min(1, value)) }
-
-    function setMetric(index) {
-        metric = index
-        metricSlide.stop()
-        metricSlide.to = index
-        metricSlide.start()
-    }
 
     function showView(index) {
         viewIndex = index
@@ -31,13 +22,6 @@ Page {
         viewSlide.start()
     }
 
-    NumberAnimation {
-        id: metricSlide
-        target: page
-        property: "metricPosition"
-        duration: 210
-        easing.type: Easing.OutCubic
-    }
     NumberAnimation {
         id: viewSlide
         target: page
@@ -50,6 +34,8 @@ Page {
     readonly property int channelCount: 11
     readonly property color ink: "#18342d"
     readonly property color muted: "#526963"
+    readonly property var seriesColors: ["#11704c", "#694ba8"]
+    readonly property var seriesSoftColors: ["#a8d8b9", "#cabbe8"]
     readonly property color green: "#147557"
     readonly property var handNames: [qsTr("左手"), qsTr("右手")]
     property var frames: [[], []]
@@ -65,7 +51,7 @@ Page {
         return reading && reading[group.field] ? reading[group.field].slice(group.offset, group.offset + 3) : []
     }
 
-    function magnitude(hand, channel, mode = metric) {
+    function magnitude(hand, channel, mode) {
         const values = axes(hand, channel, groups[mode])
         return values.length === 3 ? Math.hypot(values[0], values[1], values[2]) : -1
     }
@@ -107,47 +93,42 @@ Page {
         id: viewport
         anchors.fill: parent
         clip: true
+        readonly property real cardHeight: Math.max(height - 24, chartCard.implicitHeight, axisCard.implicitHeight + 46)
 
-    ScrollView {
-        id: scroll
-        x: page.viewPosition * viewport.width
-        width: viewport.width
-        height: viewport.height
-        clip: true
-        contentWidth: availableWidth
-        contentHeight: content.height + 24
-        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollView {
+            id: scroll
+            x: -page.viewPosition * viewport.width
+            width: viewport.width
+            height: viewport.height
+            clip: true
+            contentWidth: availableWidth
+            contentHeight: content.height + 24
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-        ColumnLayout {
-            id: content
-            x: Math.round((scroll.availableWidth - width) / 2)
-            y: 4
-            width: Math.min(640, scroll.availableWidth - 24)
-            height: implicitHeight
-            spacing: 10
+            ColumnLayout {
+                id: content
+                x: Math.round((scroll.availableWidth - width) / 2)
+                y: 4
+                width: Math.min(640, scroll.availableWidth - 24)
+                height: implicitHeight
+                spacing: 10
 
-            Rectangle {
-                id: chartCard
-                Layout.fillWidth: true
-                implicitHeight: chartContent.implicitHeight + 26
-                radius: 22
-                color: "white"
-
-                ColumnLayout {
-                    id: chartContent
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.margins: 13
-                    spacing: 7
+                Rectangle {
+                    id: chartCard
+                    Layout.fillWidth: true
+                    implicitHeight: chartContent.implicitHeight + 72
+                    Layout.preferredHeight: viewport.cardHeight
+                    radius: 22
+                    color: "white"
 
                     ColumnLayout {
-                        id: metricArea
-                        Layout.fillWidth: true
+                        id: chartContent
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: 13
                         spacing: 7
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
+
                         Label {
                             Layout.fillWidth: true
                             text: "IMU" + page.selectedChannel
@@ -155,121 +136,115 @@ Page {
                             font.pixelSize: 21
                             font.bold: true
                         }
-                        MobileSegments {
-                            Layout.preferredWidth: 144
-                            implicitHeight: 32
-                            labels: [page.groups[0].name, page.groups[1].name]
-                            currentIndex: page.metric
-                            indicatorPosition: page.metricPosition
-                            animateIndicator: false
-                            onActivated: index => page.setMetric(index)
-                        }
-                    }
-                        Item {
-                            id: summaryViewport
+                        RowLayout {
                             Layout.fillWidth: true
-                            implicitHeight: summaries.implicitHeight
-                            clip: true
-                            Row {
-                                id: summaries
-                                x: -page.metricPosition * summaryViewport.width
-                                Repeater {
-                                    model: 2
-                    RowLayout {
-                        id: summaryRow
-                        required property int index
-                        readonly property int mode: index
-                        width: summaryViewport.width
-                        height: implicitHeight
-                        spacing: 8
-                        Repeater {
-                            model: page.handNames
-                            delegate: ColumnLayout {
-                                id: readout
-                                required property int index
-                                required property string modelData
-                                readonly property real total: page.magnitude(index, page.selectedChannel, summaryRow.mode)
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                spacing: 0
+                            spacing: 12
+                            Repeater {
+                                model: page.handNames
+                                delegate: ColumnLayout {
+                                    id: readout
+                                    required property int index
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    spacing: 0
 
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: readout.modelData
-                                    color: page.green
-                                    font.bold: true
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.topMargin: 4
-                                    spacing: 4
                                     Label {
-                                        text: readout.total < 0 ? "—" : readout.total.toFixed(2)
-                                        color: page.ink
-                                        font.pixelSize: 30
+                                        Layout.fillWidth: true
+                                        text: readout.modelData
+                                        color: page.green
                                         font.bold: true
                                     }
-                                    Label {
-                                        Layout.alignment: Qt.AlignBaseline
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: page.groups[summaryRow.mode].unit
-                                        color: page.muted
-                                        font.pixelSize: 12
-                                    }
-                                }
-                                Repeater {
-                                    model: page.groups
-                                    delegate: Item {
-                                        id: axisGroupSlot
-                                        required property int index
-                                        required property var modelData
-                                        readonly property bool magnetic: index === 2
-                                        readonly property real reveal: magnetic ? page.magneticReveal : 1
-                                        Layout.fillWidth: true
-                                        implicitHeight: (axisGroup.implicitHeight + 4) * Math.max(0, reveal)
-                                        visible: !magnetic || reveal > 0
-                                        clip: magnetic
-                                        opacity: Math.min(1, Math.max(0, reveal))
-
-                                        ColumnLayout {
-                                            id: axisGroup
-                                            readonly property var values: page.axes(
-                                                readout.index, axisGroupSlot.magnetic ? 10 : page.selectedChannel,
-                                                axisGroupSlot.modelData)
-                                            width: parent.width
-                                            y: 4
-                                            spacing: 1
-
-                                            Label {
-                                                text: axisGroupSlot.modelData.name + " · " + axisGroupSlot.modelData.unit
-                                                color: page.muted
-                                                font.pixelSize: 11
-                                            }
-                                            RowLayout {
+                                        Layout.topMargin: 7
+                                        spacing: 5
+                                        Repeater {
+                                            model: 2
+                                            delegate: ColumnLayout {
+                                                id: measure
+                                                required property int index
+                                                readonly property real value: page.magnitude(readout.index, page.selectedChannel, index)
                                                 Layout.fillWidth: true
+                                                Layout.preferredWidth: 1
                                                 spacing: 2
-                                                Repeater {
-                                                    model: ["X", "Y", "Z"]
-                                                    delegate: ColumnLayout {
-                                                        id: axis
-                                                        required property int index
-                                                        required property string modelData
-                                                        Layout.fillWidth: true
-                                                        Layout.preferredWidth: 1
-                                                        spacing: 0
-                                                        Label {
-                                                            text: axis.modelData
-                                                            color: page.muted
-                                                            font.pixelSize: 10
-                                                        }
-                                                        Label {
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: page.groups[measure.index].name
+                                                    color: page.seriesColors[measure.index]
+                                                    font.pixelSize: 11
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: measure.value < 0 ? "—" : measure.value.toFixed(2)
+                                                    color: "#141916"
+                                                    font.pixelSize: 25
+                                                    font.bold: true
+                                                    fontSizeMode: Text.HorizontalFit
+                                                    minimumPixelSize: 12
+                                                }
+                                                Label {
+                                                    text: page.groups[measure.index].unit
+                                                    color: page.muted
+                                                    font.pixelSize: 11
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Repeater {
+                                        model: page.groups
+                                        delegate: Item {
+                                            id: axisGroupSlot
+                                            required property int index
+                                            required property var modelData
+                                            readonly property bool magnetic: index === 2
+                                            readonly property real reveal: magnetic ? page.magneticReveal : 1
+                                            Layout.fillWidth: true
+                                            implicitHeight: (axisGroup.implicitHeight + 4) * Math.max(0, reveal)
+                                            visible: !magnetic || reveal > 0
+                                            clip: magnetic
+                                            opacity: Math.min(1, Math.max(0, reveal))
+
+                                            ColumnLayout {
+                                                id: axisGroup
+                                                readonly property var values: page.axes(
+                                                    readout.index, axisGroupSlot.magnetic ? 10 : page.selectedChannel,
+                                                    axisGroupSlot.modelData)
+                                                width: parent.width
+                                                y: 4
+                                                spacing: 1
+
+                                                Label {
+                                                    text: axisGroupSlot.modelData.name + " · " + axisGroupSlot.modelData.unit
+                                                    color: page.muted
+                                                    font.pixelSize: 11
+                                                }
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Repeater {
+                                                        model: ["X", "Y", "Z"]
+                                                        delegate: ColumnLayout {
+                                                            id: axis
+                                                            required property int index
+                                                            required property string modelData
                                                             Layout.fillWidth: true
-                                                            text: page.formatAxis(axisGroup.values[axis.index])
-                                                            color: page.ink
-                                                            font.pixelSize: 12
-                                                            fontSizeMode: Text.HorizontalFit
-                                                            minimumPixelSize: 9
-                                                            font.weight: Font.DemiBold
+                                                            Layout.preferredWidth: 1
+                                                            spacing: 0
+                                                            Label {
+                                                                text: axis.modelData
+                                                                color: page.muted
+                                                                font.pixelSize: 10
+                                                            }
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: page.formatAxis(axisGroup.values[axis.index])
+                                                                color: page.ink
+                                                                font.pixelSize: 12
+                                                                fontSizeMode: Text.HorizontalFit
+                                                                minimumPixelSize: 9
+                                                                font.weight: Font.DemiBold
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -279,236 +254,244 @@ Page {
                                 }
                             }
                         }
-                    }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e6eeea" }
+
+                        ColumnLayout {
+                            id: plotArea
+                            Layout.fillWidth: true
+                            spacing: 7
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                Label {
+                                    text: qsTr("左手")
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                    color: page.muted
+                                    font.pixelSize: 11
+                                }
+                                Label {
+                                    Layout.preferredWidth: plot.axisWidth
+                                    text: "IMU"
+                                    horizontalAlignment: Text.AlignHCenter
+                                    color: page.muted
+                                    font.pixelSize: 11
+                                }
+                                Label {
+                                    text: qsTr("右手")
+                                    Layout.fillWidth: true
+                                    color: page.muted
+                                    font.pixelSize: 11
                                 }
                             }
-                        }
-                        HorizontalSwipe {
-                            onMoved: dx => page.metricPosition = page.clamp(page.metric - dx / metricArea.width)
-                            onFinished: dx => page.setMetric(Math.abs(dx) > 45 ? (dx < 0 ? 1 : 0) : page.metric)
-                            onCancelled: page.setMetric(page.metric)
-                        }
-                    }
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e6eeea" }
 
-                    ColumnLayout {
-                        id: plotArea
-                        Layout.fillWidth: true
-                        spacing: 7
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Label {
-                            text: qsTr("左手")
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignRight
-                            color: page.muted
-                            font.pixelSize: 11
-                        }
-                        Label {
-                            Layout.preferredWidth: plot.axisWidth
-                            text: "IMU"
-                            horizontalAlignment: Text.AlignHCenter
-                            color: page.muted
-                            font.pixelSize: 11
-                        }
-                        Label {
-                            text: qsTr("右手")
-                            Layout.fillWidth: true
-                            color: page.muted
-                            font.pixelSize: 11
-                        }
-                    }
+                            Item {
+                                id: plot
+                                readonly property real rowHeight: Math.max(24, (viewport.height - 320) / page.channelCount)
+                                readonly property int axisWidth: 72
+                                readonly property real halfWidth: (width - axisWidth) / 2
+                                Layout.fillWidth: true
+                                implicitHeight: rowHeight * page.channelCount
+                                activeFocusOnTab: true
+                                Accessible.name: qsTr("IMU 通道选择")
+                                Keys.onUpPressed: page.selectChannel(page.selectedChannel - 1)
+                                Keys.onDownPressed: page.selectChannel(page.selectedChannel + 1)
 
-                    Item {
-                        id: plot
-                        readonly property int rowHeight: 21
-                        readonly property int axisWidth: 72
-                        readonly property real halfWidth: (width - axisWidth) / 2
-                        Layout.fillWidth: true
-                        implicitHeight: rowHeight * page.channelCount
-                        activeFocusOnTab: true
-                        Accessible.name: qsTr("IMU 通道选择")
-                        Keys.onUpPressed: page.selectChannel(page.selectedChannel - 1)
-                        Keys.onDownPressed: page.selectChannel(page.selectedChannel + 1)
+                                Rectangle {
+                                    width: parent.width
+                                    height: plot.rowHeight
+                                    y: page.selectedChannel * height
+                                    color: "#edf7f0"
+                                    radius: 7
+                                    Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                }
 
-                        Rectangle {
-                            width: parent.width
-                            height: plot.rowHeight
-                            y: page.selectedChannel * height
-                            color: "#edf7f0"
-                            radius: 7
-                            Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        }
-
-                        Rectangle {
-                            x: plot.halfWidth + 11
-                            y: plot.rowHeight / 2
-                            width: 2
-                            height: plot.height - plot.rowHeight
-                            radius: 1
-                            color: "#d9e6de"
-                        }
-
-                        Repeater {
-                            model: page.channelCount
-                            delegate: Item {
-                                id: channel
-                                required property int index
-                                readonly property bool selected: index === page.selectedChannel
-                                width: plot.width
-                                height: plot.rowHeight
-                                y: index * height
+                                Rectangle {
+                                    x: plot.halfWidth + 11
+                                    y: plot.rowHeight / 2
+                                    width: 2
+                                    height: plot.height - plot.rowHeight
+                                    radius: 1
+                                    color: "#d9e6de"
+                                }
 
                                 Repeater {
-                                    model: 2
+                                    model: page.channelCount
                                     delegate: Item {
-                                        id: bar
+                                        id: channel
                                         required property int index
-                                        readonly property real value: page.magnitude(index, channel.index)
-                                        readonly property real fraction: Math.min(1, value / page.groups[page.metric].limit)
-                                        readonly property var status: page.statuses[index]
-                                        x: index === 0 ? 0 : plot.halfWidth + plot.axisWidth
-                                        width: plot.halfWidth
-                                        height: channel.height
+                                        readonly property bool selected: index === page.selectedChannel
+                                        width: plot.width
+                                        height: plot.rowHeight
+                                        y: index * height
 
-                                        Rectangle {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: parent.width - 4
-                                            x: 2
-                                            height: 4
-                                            radius: 2
-                                            color: bar.status.channels[channel.index] === 0 ? "#ebd7d1" : "#e8eeeb"
+                                        Repeater {
+                                            model: 2
+                                            delegate: Item {
+                                                id: bar
+                                                required property int index
+                                                readonly property var status: page.statuses[index]
+                                                x: index === 0 ? 0 : plot.halfWidth + plot.axisWidth
+                                                width: plot.halfWidth
+                                                height: channel.height
 
-                                            Rectangle {
-                                                x: bar.index === 0 ? parent.width - width : 0
-                                                width: bar.value < 0 ? 0 : Math.max(2, parent.width * bar.fraction)
-                                                height: parent.height
-                                                radius: 2
-                                                color: channel.selected ? "#11704c" : "#a8d8b9"
-                                                Behavior on width { NumberAnimation { duration: 105 } }
-                                                Behavior on color { ColorAnimation { duration: 120 } }
+                                                Column {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    x: 2
+                                                    width: parent.width - 4
+                                                    spacing: 3
+                                                    Repeater {
+                                                        model: 2
+                                                        delegate: Rectangle {
+                                                            id: track
+                                                            required property int index
+                                                            readonly property real value: page.magnitude(bar.index, channel.index, index)
+                                                            width: parent.width
+                                                            height: 4
+                                                            radius: 2
+                                                            color: bar.status.channels[channel.index] === 0 ? "#ebd7d1" : "#e8eeeb"
+
+                                                            Rectangle {
+                                                                x: bar.index === 0 ? track.width - width : 0
+                                                                width: track.value < 0 ? 0 : Math.min(track.width,
+                                                                    Math.max(2, track.width * track.value / page.groups[track.index].limit))
+                                                                height: track.height
+                                                                radius: 2
+                                                                color: channel.selected ? page.seriesColors[track.index] : page.seriesSoftColors[track.index]
+                                                                Behavior on width { NumberAnimation { duration: 105 } }
+                                                                Behavior on color { ColorAnimation { duration: 120 } }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
+                                        }
+                                        Label {
+                                            x: plot.halfWidth + 24
+                                            y: (parent.height - height) / 2 - (channel.selected ? 3 : 0)
+                                            text: "IMU" + channel.index
+                                            color: channel.selected ? "#121b16" : page.muted
+                                            font.pixelSize: channel.selected ? 13 : 11
+                                            font.bold: channel.selected
+                                            Behavior on y { NumberAnimation { duration: 120 } }
+                                        }
+                                        TapHandler {
+                                            onTapped: page.selectChannel(channel.index)
                                         }
                                     }
                                 }
-                                Label {
-                                    x: plot.halfWidth + 24
-                                    y: (parent.height - height) / 2 - (channel.selected ? 3 : 0)
-                                    text: "IMU" + channel.index
-                                    color: channel.selected ? "#121b16" : page.muted
-                                    font.pixelSize: channel.selected ? 13 : 11
-                                    font.bold: channel.selected
-                                    Behavior on y { NumberAnimation { duration: 120 } }
-                                }
-                                TapHandler {
-                                    onTapped: page.selectChannel(channel.index)
-                                }
-                            }
-                        }
 
-                        Item {
-                            x: plot.halfWidth + 3
-                            y: page.selectedChannel * plot.rowHeight + (plot.rowHeight - height) / 2
-                            width: 18
-                            height: 18
-                            Behavior on y { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.topMargin: 2
-                                color: "#d1e4d9"
-                                radius: 9
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.bottomMargin: 2
-                                radius: 9
-                                color: "white"
-                                border.color: "#bed7ca"
-                            }
-                        }
+                                Item {
+                                    x: plot.halfWidth + 3
+                                    y: page.selectedChannel * plot.rowHeight + (plot.rowHeight - height) / 2
+                                    width: 18
+                                    height: 18
+                                    Behavior on y { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.topMargin: 2
+                                        color: "#d1e4d9"
+                                        radius: 9
+                                    }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.bottomMargin: 2
+                                        radius: 9
+                                        color: "white"
+                                        border.color: "#bed7ca"
+                                    }
+                                }
 
-                        MouseArea {
-                            id: scrubber
-                            property real trackStart: 0
-                            property point start
-                            property int direction: 0
-                            x: plot.halfWidth
-                            width: plot.axisWidth
-                            height: plot.height
-                            preventStealing: true
-                            onPressed: mouse => {
-                                plot.forceActiveFocus(Qt.MouseFocusReason)
-                                // Use the original track position for this gesture while the readout animates.
-                                trackStart = mapToItem(page, 0, 0).y
-                                start = mapToItem(page, mouse.x, mouse.y)
-                                direction = 0
+                                MouseArea {
+                                    id: scrubber
+                                    property real trackStart: 0
+                                    property point start
+                                    property int direction: 0
+                                    x: plot.halfWidth
+                                    width: plot.axisWidth
+                                    height: plot.height
+                                    preventStealing: true
+                                    onPressed: mouse => {
+                                        plot.forceActiveFocus(Qt.MouseFocusReason)
+                                        // Use the original track position for this gesture while the readout animates.
+                                        trackStart = mapToItem(page, 0, 0).y
+                                        start = mapToItem(page, mouse.x, mouse.y)
+                                        direction = 0
+                                    }
+                                    onPositionChanged: mouse => {
+                                        if (!pressed)
+                                            return
+                                        const point = mapToItem(page, mouse.x, mouse.y)
+                                        const dx = point.x - start.x
+                                        const dy = point.y - start.y
+                                        if (direction === 0 && Math.max(Math.abs(dx), Math.abs(dy)) > 9)
+                                            direction = Math.abs(dx) > Math.abs(dy) ? 1 : 2
+                                        if (direction === 1)
+                                            page.viewPosition = page.clamp(-dx / viewport.width)
+                                        else if (direction === 2)
+                                            page.selectChannel(Math.floor((point.y - trackStart) / plot.rowHeight))
+                                    }
+                                    onReleased: mouse => {
+                                        if (direction === 1)
+                                            page.showView(mapToItem(page, mouse.x, mouse.y).x - start.x < -48 ? 1 : 0)
+                                        else if (direction === 0)
+                                            page.selectChannel(Math.floor(mouse.y / plot.rowHeight))
+                                    }
+                                    onCanceled: if (direction === 1) page.showView(0)
+                                }
                             }
-                            onPositionChanged: mouse => {
-                                if (!pressed)
-                                    return
-                                const point = mapToItem(page, mouse.x, mouse.y)
-                                const dx = point.x - start.x
-                                const dy = point.y - start.y
-                                if (direction === 0 && Math.max(Math.abs(dx), Math.abs(dy)) > 9)
-                                    direction = Math.abs(dx) > Math.abs(dy) ? 1 : 2
-                                if (direction === 1)
-                                    page.viewPosition = page.clamp(dx / plotArea.width)
-                                else if (direction === 2)
-                                    page.selectChannel(Math.floor((point.y - trackStart) / plot.rowHeight))
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 9
+                                Repeater {
+                                    model: 2
+                                    delegate: Label {
+                                        required property int index
+                                        text: "● " + page.groups[index].name + "  0–" + page.groups[index].limit + " " + page.groups[index].unit
+                                        color: page.seriesColors[index]
+                                        font.pixelSize: 11
+                                    }
+                                }
                             }
-                            onReleased: mouse => {
-                                if (direction === 1)
-                                    page.showView(mapToItem(page, mouse.x, mouse.y).x - start.x > 48 ? 1 : 0)
-                                else if (direction === 0)
-                                    page.selectChannel(Math.floor(mouse.y / plot.rowHeight))
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: {
+                                    const labels = page.statuses.map(status => {
+                                        const state = status.channels[page.selectedChannel]
+                                        return state === 0 ? qsTr("通道无效")
+                                            : state === 1 && status.streaming ? qsTr("实时") : qsTr("等待数据")
+                                    })
+                                    return qsTr("左手 %1  ·  右手 %2").arg(labels[0]).arg(labels[1])
+                                }
+                                color: page.muted
+                                font.pixelSize: 11
                             }
-                            onCanceled: if (direction === 1) page.showView(0)
+                            HorizontalSwipe {
+                                enabled: !scrubber.pressed
+                                onMoved: dx => page.viewPosition = page.clamp(-dx / viewport.width)
+                                onFinished: dx => page.showView(dx < -48 ? 1 : 0)
+                                onCancelled: page.showView(0)
+                            }
                         }
                     }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: qsTr("拖动白点选择通道 · 柱长表示合量（0–%1 %2）")
-                            .arg(page.groups[page.metric].limit).arg(page.groups[page.metric].unit)
-                        color: page.muted
-                        font.pixelSize: 11
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: {
-                            const labels = page.statuses.map(status => {
-                                const state = status.channels[page.selectedChannel]
-                                return state === 0 ? qsTr("通道无效")
-                                    : state === 1 && status.streaming ? qsTr("实时") : qsTr("等待数据")
-                            })
-                            return qsTr("左手 %1  ·  右手 %2").arg(labels[0]).arg(labels[1])
-                        }
-                        color: page.muted
-                        font.pixelSize: 11
-                    }
-                        ViewButtons { Layout.alignment: Qt.AlignRight }
-                        HorizontalSwipe {
-                            enabled: !scrubber.pressed
-                            onMoved: dx => page.viewPosition = page.clamp(dx / plotArea.width)
-                            onFinished: dx => page.showView(dx > 48 ? 1 : 0)
-                            onCancelled: page.showView(0)
-                        }
+                    ViewButtons {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 13
                     }
                 }
             }
         }
-    }
 
         ScrollView {
             id: axisScroll
-            x: (page.viewPosition - 1) * viewport.width
+            x: (1 - page.viewPosition) * viewport.width
             width: viewport.width
             height: viewport.height
             clip: true
             contentWidth: availableWidth
-            contentHeight: axisCard.height + 24
+            contentHeight: viewport.cardHeight + 24
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             GloveCard {
                 title: qsTr("全部轴数据")
@@ -516,9 +499,7 @@ Page {
                 x: (axisScroll.availableWidth - width) / 2
                 y: 4
                 width: Math.min(640, axisScroll.availableWidth - 24)
-                height: implicitHeight
-
-                ViewButtons { Layout.alignment: Qt.AlignRight }
+                height: viewport.cardHeight
 
                 Repeater {
                     model: page.handNames
@@ -593,9 +574,15 @@ Page {
                     }
                 }
             }
+            ViewButtons {
+                parent: axisCard
+                anchors.left: axisCard.left
+                anchors.bottom: axisCard.bottom
+                anchors.margins: 13
+            }
             HorizontalSwipe {
-                onMoved: dx => page.viewPosition = page.clamp(1 + dx / axisScroll.width)
-                onFinished: dx => page.showView(dx < -48 ? 0 : 1)
+                onMoved: dx => page.viewPosition = page.clamp(1 - dx / viewport.width)
+                onFinished: dx => page.showView(dx > 48 ? 0 : 1)
                 onCancelled: page.showView(1)
             }
         }
