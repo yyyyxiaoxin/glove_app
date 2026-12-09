@@ -121,6 +121,10 @@ ColumnLayout {
             }
             property Item draggedCard: null
             property int dropSlot: -1
+            Timer {
+                id: settling
+                interval: 190
+            }
 
             function slotAt(point) {
                 // The gap above the full-width card still belongs to the square row.
@@ -157,7 +161,7 @@ ColumnLayout {
                     cardId: index
                     padding: 13
                     opacity: page.expandedTile === featureTile ? 0 : 1
-                    onClicked: page.openFeature(featureTile, index, text, statusText)
+                    onConfirmed: page.openFeature(featureTile, index, text, statusText)
                     contentItem: ColumnLayout {
                         spacing: 5
                         DeviceFeatureIcon { feature: featureTile.index }
@@ -180,16 +184,13 @@ ColumnLayout {
                 }
             }
         }
-        Button {
+        DeviceCard {
             id: dataTile
             text: qsTr("双手数据")
             Layout.fillWidth: true
             implicitHeight: 208
             padding: 16
-            scale: down ? 0.98 : 1
-            Behavior on scale { NumberAnimation { duration: 245; easing.type: Easing.OutBack } }
-            onClicked: page.openImuDetails()
-            background: Rectangle { color: "white"; radius: 22 }
+            onConfirmed: page.openImuDetails()
             contentItem: ColumnLayout {
                 spacing: 9
                 RowLayout {
@@ -242,11 +243,43 @@ ColumnLayout {
             }
         }
     }
-    component ReorderCard: Button {
+    component DeviceCard: Button {
+        id: surface
+        property bool pointerPressed: false
+        property bool lifted: false
+        signal confirmed()
+        readonly property bool showingPress: !lifted && (down || pointerPressed || pressFeedback.running)
+        scale: lifted ? 1.055 : showingPress ? 0.96 : 1
+        Behavior on scale {
+            NumberAnimation {
+                duration: surface.lifted || surface.showingPress ? 105 : 210
+                easing.type: surface.lifted || surface.showingPress ? Easing.OutCubic : Easing.OutBack
+            }
+        }
+        background: Rectangle {
+            radius: 22
+            color: surface.showingPress ? "#e2e5e8" : "white"
+            Behavior on color { ColorAnimation { duration: 85 } }
+        }
+        onClicked: if (!pressFeedback.running && !releaseFeedback.running) pressFeedback.start()
+        Timer {
+            id: pressFeedback
+            interval: 75
+            onTriggered: releaseFeedback.start()
+        }
+        Timer {
+            id: releaseFeedback
+            interval: 210
+            onTriggered: if (surface.visible) surface.confirmed()
+        }
+    }
+
+    component ReorderCard: DeviceCard {
         id: card
         required property int cardId
         readonly property int slot: cards.order.indexOf(String(cardId))
-        readonly property bool lifted: cards.draggedCard === card
+        lifted: cards.draggedCard === card
+        pointerPressed: reorder.pressed && !reorder.held
         readonly property int previewSlot: cards.draggedCard && cards.dropSlot >= 0 && !lifted
             ? 1 - cards.dropSlot : slot
         x: lifted ? reorder.dragPosition.x : previewSlot * (cards.side + cards.gap)
@@ -255,16 +288,12 @@ ColumnLayout {
         height: width
         z: lifted ? 2 : 1
         Behavior on x {
-            enabled: !card.lifted
+            enabled: !card.lifted && (cards.draggedCard !== null || settling.running)
             NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
         }
         Behavior on y {
-            enabled: !card.lifted
+            enabled: !card.lifted && settling.running
             NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
-        }
-        background: Rectangle {
-            radius: 22
-            color: card.lifted || reorder.pressed ? "#f2f8f5" : "white"
         }
         MouseArea {
             id: reorder
@@ -274,7 +303,8 @@ ColumnLayout {
             property bool held: false
             preventStealing: card.lifted
             onPressed: mouse => {
-                grabOffset = Qt.point(mouse.x, mouse.y)
+                const point = mapToItem(cards, mouse.x, mouse.y)
+                grabOffset = Qt.point(point.x - card.x, point.y - card.y)
                 dragPosition = Qt.point(card.x, card.y)
                 held = false
             }
@@ -294,11 +324,15 @@ ColumnLayout {
             onReleased: mouse => {
                 if (card.lifted) {
                     cards.dropSlot = cards.slotAt(mapToItem(cards, mouse.x, mouse.y))
+                    settling.restart()
                     cards.commit()
                     cards.draggedCard = null
                 }
             }
-            onCanceled: if (card.lifted) cards.draggedCard = null
+            onCanceled: if (card.lifted) {
+                settling.restart()
+                cards.draggedCard = null
+            }
             onClicked: if (!held && !cards.draggedCard) card.click()
         }
     }
