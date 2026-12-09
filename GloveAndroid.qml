@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Effects
 import QtCore
 
 ApplicationWindow {
@@ -17,10 +18,18 @@ ApplicationWindow {
     palette.base: "#f0f6f4"
     palette.highlight: "#207b6d"
     palette.highlightedText: "white"
-    property int currentPage: 0
+    property int currentPage: 1
     property int resetSequence: 0
+    property bool pendingUpdate: false
     readonly property var titles: [qsTr("采集分析"), qsTr("设备"), qsTr("设置")]
     readonly property color tint: Qt.hsla(appPreferences.hue, 0.43, 0.89, 1)
+
+    function showPendingUpdate() {
+        if (pendingUpdate && !splash.visible && !featurePopup.visible) {
+            pendingUpdate = false
+            updatePopup.open()
+        }
+    }
 
     Settings {
         id: appPreferences
@@ -35,7 +44,10 @@ ApplicationWindow {
         left: leftReceiver
         right: rightReceiver
         Component.onCompleted: { setListening(true); checkUpdate(true) }
-        onUpdateAvailable: updatePopup.open()
+        onUpdateAvailable: {
+            window.pendingUpdate = true
+            window.showPendingUpdate()
+        }
     }
     GloveProvisioning { id: provisioning }
 
@@ -43,6 +55,14 @@ ApplicationWindow {
         id: pages
         anchors.fill: parent
         clip: true
+        enabled: !splash.visible
+        layer.enabled: featurePopup.visible
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            blurEnabled: true
+            blurMax: 24
+            blur: Math.min(1, featurePopup.progress) * 0.8
+        }
         initialItem: mainScreen
         pushEnter: Transition {
             NumberAnimation { property: "x"; from: pages.width; to: 0; duration: 340; easing.type: Easing.OutCubic }
@@ -59,7 +79,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequences: ["Back", "Escape"]
-        enabled: pages.depth > 1 && !updatePopup.visible
+        enabled: pages.depth > 1 && !updatePopup.visible && !splash.visible
         onActivated: pages.popCurrentItem()
     }
     Component {
@@ -67,6 +87,7 @@ ApplicationWindow {
         ImuDetails {
             leftGlove: leftReceiver
             rightGlove: rightReceiver
+            surfaceColor: window.color
             onBack: if (pages.depth > 1) pages.popCurrentItem()
         }
     }
@@ -118,7 +139,7 @@ ApplicationWindow {
                 id: tabs
                 anchors.fill: parent
                 clip: true
-                initialItem: captureScreen
+                initialItem: deviceScreen
                 replaceEnter: Transition {
                     NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 }
                     NumberAnimation { property: "x"; from: 18; to: 0; duration: 300; easing.type: Easing.OutCubic }
@@ -153,15 +174,16 @@ ApplicationWindow {
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             DevicePage {
                 id: deviceContent
-                x: 14; y: 12
+                x: Math.round((scroll.availableWidth - width) / 2); y: 12
                 width: Math.min(760, scroll.availableWidth - 28)
                 height: implicitHeight
                 leftGlove: leftReceiver
                 rightGlove: rightReceiver
                 wifi: receiver
-                provision: provisioning
                 tint: window.tint
                 modelMode: appPreferences.modelMode
+                expandedTile: featurePopup.originTile
+                onOpenFeature: (tile, index, title, status) => featurePopup.present(tile, index, title, status)
                 onOpenImuDetails: if (pages.depth === 1 && !pages.busy) pages.pushItem(imuScreen)
                 onSectionChanged: {
                     const flick = scroll.contentItem as Flickable
@@ -194,6 +216,18 @@ ApplicationWindow {
             }
             contentHeight: settingsContent.height + 24
         }
+    }
+    GloveSplash {
+        id: splash
+        anchors.fill: parent
+        z: 1
+        onFinished: window.showPendingUpdate()
+    }
+    DeviceFeaturePopup {
+        id: featurePopup
+        wifi: receiver
+        provision: provisioning
+        onClosed: window.showPendingUpdate()
     }
     Popup {
         id: updatePopup

@@ -8,13 +8,14 @@ ColumnLayout {
     required property GlovePort leftGlove
     required property GlovePort rightGlove
     required property GloveWifi wifi
-    required property GloveProvisioning provision
     required property color tint
     required property int modelMode
     property int section: 0
     property int viewMode: modelMode
     readonly property bool manipulating: preview.item ? preview.item.manipulating : false
+    property Item expandedTile: null
     signal openImuDetails()
+    signal openFeature(Item tile, int index, string title, string status)
     spacing: 14
 
     MobileSegments {
@@ -35,44 +36,112 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: page.section === 0
         spacing: 14
+        Repeater {
+            model: [qsTr("左手"), qsTr("右手")]
+            delegate: RowLayout {
+                id: gloveRow
+                required property int index
+                required property string modelData
+                readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
+                Layout.fillWidth: true
+                Layout.leftMargin: 6
+                Layout.rightMargin: 6
+                spacing: 12
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 5
+                    Label {
+                        text: gloveRow.modelData
+                        font.pixelSize: 18
+                        font.bold: true
+                    }
+                    RowLayout {
+                        spacing: 7
+                        Rectangle {
+                            implicitWidth: 32
+                            implicitHeight: 32
+                            radius: 16
+                            color: "transparent"
+                            border.width: 3
+                            border.color: "#cfd8d6"
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 12
+                                height: 7
+                                radius: 2
+                                color: "transparent"
+                                border.width: 1
+                                border.color: "#61736c"
+                                Rectangle {
+                                    anchors.left: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 2
+                                    height: 3
+                                    color: "#61736c"
+                                }
+                            }
+                        }
+                        Label { text: qsTr("电量未上报"); color: "#586961"; font.pixelSize: 12 }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: gloveRow.online ? qsTr("已收到姿态帧")
+                            : page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
+                        color: gloveRow.online ? "#218465" : "#586961"
+                        font.pixelSize: 12
+                    }
+                }
+                Image {
+                    Layout.preferredWidth: Math.min(170, page.width * 0.44)
+                    Layout.preferredHeight: 116
+                    source: gloveRow.index === 0 ? "assets/device/glove-left.png" : "assets/device/glove-right.png"
+                    fillMode: Image.PreserveAspectFit
+                }
+            }
+        }
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
             Repeater {
-                model: [qsTr("左手"), qsTr("右手")]
-                delegate: Rectangle {
-                    id: gloveTile
+                model: [qsTr("蓝牙配网"), qsTr("按键操作与映射")]
+                delegate: Button {
+                    id: featureTile
                     required property int index
                     required property string modelData
+                    readonly property string statusText: index === 0
+                        ? qsTr("通过蓝牙连接 Wi-Fi")
+                        : page.wifi.cloud.fresh && page.wifi.cloud.buttons !== undefined
+                            ? qsTr("已收到按键状态") : qsTr("等待左手上报")
+                    text: modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: width
-                    radius: 22
-                    color: "white"
-                    readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 2
-                        Label { text: gloveTile.modelData; font.bold: true }
-                        Image {
+                    padding: 13
+                    opacity: page.expandedTile === featureTile ? 0 : 1
+                    onClicked: page.openFeature(featureTile, index, text, statusText)
+                    background: Rectangle {
+                        radius: 22
+                        color: featureTile.down ? "#edf5f1" : "white"
+                    }
+                    contentItem: ColumnLayout {
+                        spacing: 5
+                        DeviceFeatureIcon { feature: featureTile.index }
+                        Item { Layout.fillHeight: true }
+                        Label {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            source: gloveTile.index === 0 ? "assets/device/glove-left.png" : "assets/device/glove-right.png"
-                            fillMode: Image.PreserveAspectFit
+                            text: featureTile.text
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 16
+                            font.bold: true
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: gloveTile.online ? qsTr("已收到姿态帧")
-                                : page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
-                            color: gloveTile.online ? "#218465" : "#646f75"
+                            text: featureTile.statusText
+                            color: "#586961"
+                            wrapMode: Text.Wrap
                             font.pixelSize: 12
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("电量未上报")
-                            color: "#646f75"
-                            font.pixelSize: 11
                         }
                     }
                 }
@@ -139,20 +208,6 @@ ColumnLayout {
                 Label { text: qsTr("查看 22 路 IMU 实时数据"); color: "#48665f"; font.pixelSize: 12 }
             }
         }
-        MobileButton {
-            id: pairingToggle
-            Layout.fillWidth: true
-            checkable: true
-            text: checked ? qsTr("蓝牙配网  ↑") : qsTr("蓝牙配网  ↓")
-        }
-        ProvisionPanel { Layout.fillWidth: true; provision: page.provision; visible: pairingToggle.checked }
-        MobileButton {
-            id: buttonToggle
-            Layout.fillWidth: true
-            checkable: true
-            text: checked ? qsTr("按键操作与映射  ↑") : qsTr("按键操作与映射  ↓")
-        }
-        ButtonControlPanel { Layout.fillWidth: true; wifi: page.wifi; visible: buttonToggle.checked }
     }
     Loader {
         id: preview

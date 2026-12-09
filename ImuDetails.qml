@@ -7,9 +7,12 @@ Page {
     id: page
     required property GlovePort leftGlove
     required property GlovePort rightGlove
+    required property color surfaceColor
     signal back()
     property int selectedChannel: 0
     property int metric: 0
+    property bool magneticExpanded: false
+    property real magneticReveal: magneticExpanded ? 1 : 0
     readonly property int channelCount: 11
     readonly property color ink: "#18342d"
     readonly property color muted: "#526963"
@@ -42,6 +45,22 @@ Page {
         selectedChannel = Math.max(0, Math.min(channelCount - 1, index))
     }
 
+    Binding {
+        target: page
+        property: "magneticExpanded"
+        value: page.selectedChannel === 10
+        // Keep the track under the finger until it is released.
+        when: !scrubber.pressed
+        restoreMode: Binding.RestoreNone
+    }
+    Behavior on magneticReveal {
+        NumberAnimation {
+            duration: page.magneticExpanded ? 300 : 220
+            easing.type: page.magneticExpanded ? Easing.OutBack : Easing.InOutCubic
+            easing.overshoot: 1.1
+        }
+    }
+
     Timer {
         interval: 120
         repeat: true
@@ -52,24 +71,40 @@ Page {
         }
     }
 
-    background: Rectangle { color: "#f2f6f3" }
+    background: Rectangle { color: page.surfaceColor }
     header: ToolBar {
         implicitHeight: 54
-        background: Rectangle { color: "#f2f6f3" }
+        background: Rectangle { color: page.surfaceColor }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 8
             spacing: 3
             ToolButton {
+                id: backButton
+                readonly property bool feedbackActive: down || backFeedback.running
                 implicitWidth: 46
                 implicitHeight: 46
+                padding: 0
                 text: qsTr("返回")
-                onClicked: page.back()
+                onClicked: if (!backFeedback.running) backFeedback.start()
+                Timer {
+                    id: backFeedback
+                    interval: 100
+                    onTriggered: page.back()
+                }
+                background: Rectangle {
+                    radius: 15
+                    color: backButton.feedbackActive || backButton.visualFocus
+                           ? "#dce0e3" : page.surfaceColor
+                    Behavior on color { ColorAnimation { duration: 90 } }
+                }
                 contentItem: Item {
                     Item {
                         anchors.centerIn: parent
                         width: 18
                         height: 18
+                        scale: backButton.feedbackActive ? 0.86 : 1
+                        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
                         Rectangle { x: 2; y: 8; width: 15; height: 2; radius: 1; color: page.ink }
                         Rectangle {
                             x: 2; y: 8; width: 8; height: 2; radius: 1; color: page.ink
@@ -153,7 +188,7 @@ Page {
                                 readonly property real total: page.magnitude(index, page.selectedChannel)
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
-                                spacing: 4
+                                spacing: 0
 
                                 Label {
                                     Layout.fillWidth: true
@@ -163,6 +198,7 @@ Page {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    Layout.topMargin: 4
                                     spacing: 4
                                     Label {
                                         text: readout.total < 0 ? "—" : readout.total.toFixed(2)
@@ -180,47 +216,58 @@ Page {
                                 }
                                 Repeater {
                                     model: page.groups
-                                    delegate: ColumnLayout {
-                                        id: axisGroup
+                                    delegate: Item {
+                                        id: axisGroupSlot
                                         required property int index
                                         required property var modelData
-                                        readonly property var values: page.axes(readout.index, page.selectedChannel, modelData)
+                                        readonly property bool magnetic: index === 2
+                                        readonly property real reveal: magnetic ? page.magneticReveal : 1
                                         Layout.fillWidth: true
-                                        // Keep the scrubber stationary as the wrist readout comes into view.
-                                        opacity: index < 2 || page.selectedChannel === 10 ? 1 : 0
-                                        Accessible.ignored: opacity === 0
-                                        spacing: 1
+                                        implicitHeight: (axisGroup.implicitHeight + 4) * Math.max(0, reveal)
+                                        visible: !magnetic || reveal > 0
+                                        clip: magnetic
+                                        opacity: Math.min(1, Math.max(0, reveal))
 
-                                        Label {
-                                            text: axisGroup.modelData.name + " · " + axisGroup.modelData.unit
-                                            color: page.muted
-                                            font.pixelSize: 11
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Repeater {
-                                                model: ["X", "Y", "Z"]
-                                                delegate: ColumnLayout {
-                                                    id: axis
-                                                    required property int index
-                                                    required property string modelData
-                                                    Layout.fillWidth: true
-                                                    Layout.preferredWidth: 1
-                                                    spacing: 0
-                                                    Label {
-                                                        text: axis.modelData
-                                                        color: page.muted
-                                                        font.pixelSize: 10
-                                                    }
-                                                    Label {
+                                        ColumnLayout {
+                                            id: axisGroup
+                                            readonly property var values: page.axes(
+                                                readout.index, axisGroupSlot.magnetic ? 10 : page.selectedChannel,
+                                                axisGroupSlot.modelData)
+                                            width: parent.width
+                                            y: 4
+                                            spacing: 1
+
+                                            Label {
+                                                text: axisGroupSlot.modelData.name + " · " + axisGroupSlot.modelData.unit
+                                                color: page.muted
+                                                font.pixelSize: 11
+                                            }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Repeater {
+                                                    model: ["X", "Y", "Z"]
+                                                    delegate: ColumnLayout {
+                                                        id: axis
+                                                        required property int index
+                                                        required property string modelData
                                                         Layout.fillWidth: true
-                                                        text: page.formatAxis(axisGroup.values[axis.index])
-                                                        color: page.ink
-                                                        font.pixelSize: 12
-                                                        fontSizeMode: Text.HorizontalFit
-                                                        minimumPixelSize: 9
-                                                        font.weight: Font.DemiBold
+                                                        Layout.preferredWidth: 1
+                                                        spacing: 0
+                                                        Label {
+                                                            text: axis.modelData
+                                                            color: page.muted
+                                                            font.pixelSize: 10
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: page.formatAxis(axisGroup.values[axis.index])
+                                                            color: page.ink
+                                                            font.pixelSize: 12
+                                                            fontSizeMode: Text.HorizontalFit
+                                                            minimumPixelSize: 9
+                                                            font.weight: Font.DemiBold
+                                                        }
                                                     }
                                                 }
                                             }
@@ -366,6 +413,7 @@ Page {
                         }
 
                         MouseArea {
+                            id: scrubber
                             x: plot.halfWidth
                             width: plot.axisWidth
                             height: plot.height

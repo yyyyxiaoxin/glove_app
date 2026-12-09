@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(first_try VERSION 0.1 LANGUAGES CXX)
-set(glove_android_version "1.3.0" CACHE STRING "Android version name")
-set(glove_android_version_code 14 CACHE STRING "Android version code")
+set(glove_android_version "1.3.1" CACHE STRING "Android version name")
+set(glove_android_version_code 15 CACHE STRING "Android version code")
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -73,9 +73,11 @@ elseif(ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS Network)
     list(APPEND glove_qml GloveAndroid.qml Hand3DView.qml ControlPanel.qml
         MobileButton.qml ProvisionPanel.qml DevicePage.qml CapturePage.qml ButtonControlPanel.qml
-        MobileNavButton.qml MobileSegments.qml ImuDetails.qml)
+        MobileNavButton.qml MobileSegments.qml ImuDetails.qml
+        DeviceFeatureIcon.qml DeviceFeaturePopup.qml GloveSplash.qml)
     list(APPEND glove_sources glovewifi.cpp glovewifi.h gloveprovisioning.cpp gloveprovisioning.h)
     list(APPEND glove_meshes assets/device/glove-left.png assets/device/glove-right.png)
+    list(APPEND glove_meshes android/res/mipmap-xxxhdpi/ic_launcher.png)
     target_link_libraries(appfirst_try PRIVATE Qt6::Network)
 endif()
 

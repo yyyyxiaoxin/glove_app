@@ -1,0 +1,167 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+Popup {
+    id: popup
+    required property GloveWifi wifi
+    required property GloveProvisioning provision
+    property Item originTile: null
+    property int feature: 0
+    property string tileTitle: ""
+    property string tileStatus: ""
+    property real progress: 0
+    property real detailsOpacity: 0
+    readonly property bool transitioning: opening.running || closing.running
+    readonly property real targetWidth: Math.min(width - 32, 430)
+    readonly property real targetHeight: Math.min(height - 56,
+                                                  Math.max(250, panelBody.implicitHeight + 24))
+
+    parent: Overlay.overlay
+    width: parent ? parent.width : 0
+    height: parent ? parent.height : 0
+    padding: 0
+    modal: true
+    dim: false
+    focus: true
+    closePolicy: Popup.NoAutoClose
+    background: null
+
+    function present(tile, index, title, status) {
+        if (visible)
+            return
+        originTile = tile
+        feature = index
+        tileTitle = title
+        tileStatus = status
+        const flick = panelScroll.contentItem as Flickable
+        if (flick)
+            flick.contentY = flick.originY
+        open()
+        opening.start()
+    }
+
+    function dismiss() {
+        if (visible && !transitioning)
+            closing.start()
+    }
+
+    onClosed: originTile = null
+
+    contentItem: Item {
+        id: overlay
+        readonly property rect origin: popup.originTile
+            ? popup.originTile.mapToItem(overlay, 0, 0, popup.originTile.width, popup.originTile.height)
+            : Qt.rect(0, 0, 0, 0)
+
+        Keys.onEscapePressed: popup.dismiss()
+        Keys.onBackPressed: popup.dismiss()
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#253641"
+            opacity: 0.19 * Math.min(1, popup.progress)
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: popup.dismiss()
+        }
+
+        Rectangle {
+            id: panel
+            x: overlay.origin.x + ((overlay.width - popup.targetWidth) / 2 - overlay.origin.x) * popup.progress
+            y: overlay.origin.y + ((overlay.height - popup.targetHeight) / 2 - overlay.origin.y) * popup.progress
+            width: overlay.origin.width + (popup.targetWidth - overlay.origin.width) * popup.progress
+            height: overlay.origin.height + (popup.targetHeight - overlay.origin.height) * popup.progress
+            radius: 22 + Math.min(1, popup.progress) * 4
+            color: Qt.rgba(1, 1, 1, 1 - 0.14 * Math.min(1, popup.progress))
+            border.color: "#aaffffff"
+            clip: true
+
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                x: 13
+                y: 13
+                width: overlay.origin.width - 26
+                height: overlay.origin.height - 26
+                spacing: 5
+                opacity: 1 - Math.min(1, popup.progress * 2.5)
+                DeviceFeatureIcon { feature: popup.feature }
+                Item { Layout.fillHeight: true }
+                Label {
+                    Layout.fillWidth: true
+                    text: popup.tileTitle
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: popup.tileStatus
+                    wrapMode: Text.Wrap
+                    color: "#586961"
+                    font.pixelSize: 12
+                }
+            }
+
+            ScrollView {
+                id: panelScroll
+                x: 12
+                y: 12
+                width: popup.targetWidth - 24
+                height: popup.targetHeight - 24
+                opacity: popup.detailsOpacity
+                visible: opacity > 0
+                enabled: !popup.transitioning
+                clip: true
+                contentWidth: availableWidth
+                contentHeight: panelBody.implicitHeight
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    id: panelBody
+                    width: panelScroll.availableWidth
+                    height: implicitHeight
+                    ProvisionPanel {
+                        Layout.fillWidth: true
+                        visible: popup.feature === 0
+                        provision: popup.provision
+                        color: "#66ffffff"
+                    }
+                    ButtonControlPanel {
+                        Layout.fillWidth: true
+                        visible: popup.feature === 1
+                        wifi: popup.wifi
+                        color: "#66ffffff"
+                    }
+                }
+            }
+        }
+    }
+
+    ParallelAnimation {
+        id: opening
+        NumberAnimation {
+            target: popup; property: "progress"; to: 1
+            duration: 330
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.45
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: 140 }
+            NumberAnimation { target: popup; property: "detailsOpacity"; to: 1; duration: 170 }
+        }
+    }
+    SequentialAnimation {
+        id: closing
+        NumberAnimation { target: popup; property: "detailsOpacity"; to: 0; duration: 75 }
+        NumberAnimation {
+            target: popup; property: "progress"; to: 0
+            duration: 240
+            easing.type: Easing.InOutCubic
+        }
+        ScriptAction { script: popup.close() }
+    }
+}
