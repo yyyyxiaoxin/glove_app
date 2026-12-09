@@ -10,6 +10,7 @@
 #include <QDateTime>
 #include <QRandomGenerator>
 #include <QtEndian>
+#include <QUrl>
 #include <algorithm>
 #include <utility>
 
@@ -143,11 +144,13 @@ void GloveWifi::checkUpdate(bool automatic)
         else if (version <= QVersionNumber::fromString(appVersion()))
             m_updateStatus = tr("已是最新版本");
         else {
+            // Gitee and GitHub both report the asset's direct link as browser_download_url.
             for (const auto &asset : release.value(QStringLiteral("assets")).toArray()) {
-                const auto filename = QStringLiteral("GloveWifi-Android-arm64.apk");
-                if (asset.toObject().value(QStringLiteral("name")).toString() == filename) {
-                    m_updateUrl = QStringLiteral("https://github.com/yyyyxiaoxin/glove_app/releases/download/v%1/%2")
-                                      .arg(version.toString(), filename);
+                const auto object = asset.toObject();
+                if (object.value(QStringLiteral("name")).toString() == QStringLiteral("GloveWifi-Android-arm64.apk")) {
+                    const QUrl url(object.value(QStringLiteral("browser_download_url")).toString());
+                    if (url.isValid() && url.scheme() == QStringLiteral("https"))
+                        m_updateUrl = url.toString();
                     break;
                 }
             }

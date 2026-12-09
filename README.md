@@ -48,7 +48,7 @@ python -m venv .venv
 
 若另一块设备直接输出四元数，可在 C++ 的 `GlovePort::rotations()` 对接，保持每手索引 0–10 和现有绑定一致。Qt 构造顺序为 `QQuaternion(w, x, y, z)`。输入应转换到应用使用的参考姿态、安装方向及坐标系。当前内置手模使用 Balsam 预处理生成的 QML、Skin 和 mesh。预览任意 GLB 可用 `QtQuick3D.AssetUtils.RuntimeLoader`，可驱动模型仍需验证关节能按名称访问、局部轴一致和蒙皮绑定正确。
 
-更新检查使用公开的 GitHub Releases。发布时增加 CMake 的 `glove_android_version` 和 `glove_android_version_code`，例如 `1.1.1` 和 `3`，用相同签名和包名打包，把 APK 以 `GloveWifi-Android-arm64.apk` 上传到 `v1.1.1` Release。检测到新版会提示下载，Android 在浏览器下载后仍需用户确认安装。原始 1.0 需手动升级一次。持续分发时应保管长期签名密钥。
+更新检查先查询 Gitee 发行版 `yy_cx/glove_recognise_app`，失败时再查 GitHub `yyyyxiaoxin/glove_app`，并使用返回的 `browser_download_url` 下载。发布时增加 CMake 的 `glove_android_version` 和 `glove_android_version_code`，用相同签名和包名打包，把 APK 以 `GloveWifi-Android-arm64.apk` 上传到两边的 `v<版本>` 发行版（Gitee 附件单文件上限约 100 MB）。检测到新版会提示下载，Android 在浏览器下载后仍需用户确认安装。原始 1.0 需手动升级一次。持续分发时应保管长期签名密钥。`origin` 的 push 地址同时指向 GitHub 和 Gitee，`git push origin` 会推送到两边。
 
 ### 手机和手套的操作顺序
 

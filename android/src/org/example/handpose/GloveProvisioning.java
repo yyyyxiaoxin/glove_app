@@ -86,37 +86,50 @@ public final class GloveProvisioning {
 
     public String releaseResult() { return releaseResult; }
 
+    // Gitee is tried first because it is much faster from mainland China; GitHub stays as a fallback.
+    private static final String[] RELEASE_SOURCES = {
+            "https://gitee.com/api/v5/repos/yy_cx/glove_recognise_app/releases/latest",
+            "https://api.github.com/repos/yyyyxiaoxin/glove_app/releases/latest",
+    };
+
     public void requestRelease() {
         releaseResult = "";
         new Thread(() -> {
-            HttpURLConnection connection = null;
-            try {
-                connection = (HttpURLConnection) new URL(
-                        "https://api.github.com/repos/yyyyxiaoxin/glove_app/releases/latest").openConnection();
-                connection.setConnectTimeout(8000);
-                connection.setReadTimeout(8000);
-                int status = connection.getResponseCode();
-                if (status != 200) {
-                    releaseResult = Integer.toString(status);
-                    return;
-                }
-                try (InputStream input = connection.getInputStream();
-                     ByteArrayOutputStream data = new ByteArrayOutputStream()) {
-                    byte[] chunk = new byte[4096];
-                    int count;
-                    while ((count = input.read(chunk)) != -1 && data.size() < 262144)
-                        data.write(chunk, 0, count);
-                    releaseResult = data.toString(StandardCharsets.UTF_8.name());
-                    if (releaseResult.isEmpty())
-                        releaseResult = "error";
-                }
-            } catch (Exception ignored) {
-                releaseResult = "error";
-            } finally {
-                if (connection != null)
-                    connection.disconnect();
+            String result = "error";
+            for (String source : RELEASE_SOURCES) {
+                result = fetchRelease(source);
+                if (result.startsWith("{"))
+                    break;
             }
+            releaseResult = result;
         }, "glove-update").start();
+    }
+
+    /** Returns the JSON body, the HTTP status for non-200 replies, or "error". */
+    private static String fetchRelease(String source) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(source).openConnection();
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            int status = connection.getResponseCode();
+            if (status != 200)
+                return Integer.toString(status);
+            try (InputStream input = connection.getInputStream();
+                 ByteArrayOutputStream data = new ByteArrayOutputStream()) {
+                byte[] chunk = new byte[4096];
+                int count;
+                while ((count = input.read(chunk)) != -1 && data.size() < 262144)
+                    data.write(chunk, 0, count);
+                String body = data.toString(StandardCharsets.UTF_8.name()).trim();
+                return body.isEmpty() ? "error" : body;
+            }
+        } catch (Exception ignored) {
+            return "error";
+        } finally {
+            if (connection != null)
+                connection.disconnect();
+        }
     }
 
     public void start(String name, String ssid, String password, boolean remember) {

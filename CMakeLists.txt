@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(first_try VERSION 0.1 LANGUAGES CXX)
-set(glove_android_version "1.2.8" CACHE STRING "Android version name")
-set(glove_android_version_code 12 CACHE STRING "Android version code")
+set(glove_android_version "1.2.9" CACHE STRING "Android version name")
+set(glove_android_version_code 13 CACHE STRING "Android version code")
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -118,6 +118,9 @@ endif()
 
 if(ANDROID)
     set(android_package_dir "${CMAKE_CURRENT_BINARY_DIR}/android-package")
+    # Regenerate from scratch so files removed from the source tree (e.g. the old MediaPipe
+    # build.gradle and model) do not linger in the APK.
+    file(REMOVE_RECURSE "${android_package_dir}")
     foreach(bridge IN ITEMS GloveProvisioning GloveActivity)
         set(android_bridge "src/org/example/handpose/${bridge}.java")
         configure_file("android/${android_bridge}" "${android_package_dir}/${android_bridge}" COPYONLY)
@@ -142,6 +145,8 @@ if(ANDROID)
         QT_ANDROID_TARGET_SDK_VERSION 36
         QT_ANDROID_VERSION_NAME "${glove_android_version}"
         QT_ANDROID_VERSION_CODE "${glove_android_version_code}"
+        # Compress native libraries inside the APK; this roughly halves the update download.
+        QT_ANDROID_LEGACY_PACKAGING ON
     )
     target_compile_definitions(appfirst_try PRIVATE GLOVE_ANDROID_VERSION="${glove_android_version}")
     qt_add_android_permission(appfirst_try NAME android.permission.INTERNET)
