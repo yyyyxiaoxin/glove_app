@@ -14,18 +14,17 @@ ColumnLayout {
     property int section: 0
     property int viewMode: modelMode
     readonly property bool manipulating: preview.item ? preview.item.manipulating : false
+    signal openImuDetails()
     spacing: 14
 
     MobileSegments {
         Layout.fillWidth: true
-        visible: page.section !== 2
         labels: [qsTr("设备状态"), qsTr("3D 显示")]
-        currentIndex: Math.min(1, page.section)
+        currentIndex: page.section
         onActivated: index => page.section = index
     }
     Label {
         Layout.fillWidth: true
-        visible: page.section !== 2
         text: "Sign Language Translation Glove 1"
         wrapMode: Text.Wrap
         font.pixelSize: 22
@@ -87,7 +86,7 @@ ColumnLayout {
             padding: 16
             scale: down ? 0.98 : 1
             Behavior on scale { NumberAnimation { duration: 245; easing.type: Easing.OutBack } }
-            onClicked: page.section = 2
+            onClicked: page.openImuDetails()
             background: Rectangle { color: "white"; radius: 22 }
             contentItem: ColumnLayout {
                 spacing: 9
@@ -123,7 +122,7 @@ ColumnLayout {
                             }
                             Rectangle {
                                 Layout.fillWidth: true
-                                height: 7
+                                implicitHeight: 7
                                 radius: 4
                                 color: "#edf1f2"
                                 Rectangle {
@@ -137,7 +136,7 @@ ColumnLayout {
                         }
                     }
                 }
-                Label { text: qsTr("查看 22 路 IMU 实时柱状图"); color: "#48665f"; font.pixelSize: 12 }
+                Label { text: qsTr("查看 22 路 IMU 实时数据"); color: "#48665f"; font.pixelSize: 12 }
             }
         }
         MobileButton {
@@ -181,16 +180,6 @@ ColumnLayout {
                 text: qsTr("重置视角")
                 onClicked: handView.reset()
             }
-        }
-    }
-    Loader {
-        Layout.fillWidth: true
-        visible: active
-        active: page.section === 2
-        sourceComponent: ImuDetails {
-            leftGlove: page.leftGlove
-            rightGlove: page.rightGlove
-            onBack: page.section = 0
         }
     }
 }

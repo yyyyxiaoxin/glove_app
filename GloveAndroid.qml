@@ -39,57 +39,94 @@ ApplicationWindow {
     }
     GloveProvisioning { id: provisioning }
 
-    header: ToolBar {
-        implicitHeight: 62
-        background: Rectangle { color: window.color }
-        Label {
-            anchors.left: parent.left
-            anchors.leftMargin: 19
-            anchors.verticalCenter: parent.verticalCenter
-            text: window.titles[window.currentPage]
-            font.pixelSize: 27
-            font.bold: true
+    StackView {
+        id: pages
+        anchors.fill: parent
+        clip: true
+        initialItem: mainScreen
+        pushEnter: Transition {
+            NumberAnimation { property: "x"; from: pages.width; to: 0; duration: 340; easing.type: Easing.OutCubic }
+        }
+        pushExit: Transition {
+            NumberAnimation { property: "x"; from: 0; to: -pages.width * 0.22; duration: 340; easing.type: Easing.OutCubic }
+        }
+        popEnter: Transition {
+            NumberAnimation { property: "x"; from: -pages.width * 0.22; to: 0; duration: 280; easing.type: Easing.OutCubic }
+        }
+        popExit: Transition {
+            NumberAnimation { property: "x"; from: 0; to: pages.width; duration: 280; easing.type: Easing.OutCubic }
         }
     }
-    footer: ToolBar {
-        implicitHeight: 65
-        background: Rectangle { color: window.color }
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 8
-            spacing: 8
-            Repeater {
-                model: window.titles
-                delegate: MobileNavButton {
-                    required property int index
-                    required property string modelData
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    text: modelData
-                    iconIndex: index
-                    selected: window.currentPage === index
-                    onClicked: {
-                        if (window.currentPage !== index) {
-                            window.currentPage = index
-                            stack.replaceCurrentItem([captureScreen, deviceScreen, settingsScreen][index],
-                                                     {}, StackView.ReplaceTransition)
+    Shortcut {
+        sequences: ["Back", "Escape"]
+        enabled: pages.depth > 1 && !updatePopup.visible
+        onActivated: pages.popCurrentItem()
+    }
+    Component {
+        id: imuScreen
+        ImuDetails {
+            leftGlove: leftReceiver
+            rightGlove: rightReceiver
+            onBack: if (pages.depth > 1) pages.popCurrentItem()
+        }
+    }
+    Component {
+        id: mainScreen
+        Page {
+            background: Rectangle { color: window.color }
+            header: ToolBar {
+                implicitHeight: 62
+                background: Rectangle { color: window.color }
+                Label {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 19
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: window.titles[window.currentPage]
+                    font.pixelSize: 27
+                    font.bold: true
+                }
+            }
+            footer: ToolBar {
+                implicitHeight: 65
+                background: Rectangle { color: window.color }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 8
+                    Repeater {
+                        model: window.titles
+                        delegate: MobileNavButton {
+                            required property int index
+                            required property string modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            text: modelData
+                            iconIndex: index
+                            selected: window.currentPage === index
+                            onClicked: {
+                                if (window.currentPage !== index) {
+                                    window.currentPage = index
+                                    tabs.replaceCurrentItem([captureScreen, deviceScreen, settingsScreen][index],
+                                                            {}, StackView.ReplaceTransition)
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-    }
-    StackView {
-        id: stack
-        anchors.fill: parent
-        clip: true
-        initialItem: captureScreen
-        replaceEnter: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 }
-            NumberAnimation { property: "x"; from: 18; to: 0; duration: 300; easing.type: Easing.OutCubic }
-        }
-        replaceExit: Transition {
-            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 210 }
+            StackView {
+                id: tabs
+                anchors.fill: parent
+                clip: true
+                initialItem: captureScreen
+                replaceEnter: Transition {
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 }
+                    NumberAnimation { property: "x"; from: 18; to: 0; duration: 300; easing.type: Easing.OutCubic }
+                }
+                replaceExit: Transition {
+                    NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 210 }
+                }
+            }
         }
     }
     Component {
@@ -125,6 +162,7 @@ ApplicationWindow {
                 provision: provisioning
                 tint: window.tint
                 modelMode: appPreferences.modelMode
+                onOpenImuDetails: if (pages.depth === 1 && !pages.busy) pages.pushItem(imuScreen)
                 onSectionChanged: {
                     const flick = scroll.contentItem as Flickable
                     if (flick)

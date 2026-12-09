@@ -11,6 +11,7 @@ constexpr int allChannels = 0x7ff;
 constexpr int calibrationFrames = 150;
 constexpr float standardGravity = 9.80665f;
 constexpr float gyroCountsPerDegreePerSecond = 16.4f;
+constexpr float magneticMicroteslasPerCount = 0.15f; // AK09916 in the wrist ICM-20948
 constexpr float accelerationRmsLimit = 0.045f; // g
 constexpr float gyroRmsLimit = 3.0f; // degrees per second
 
@@ -213,9 +214,16 @@ QVariantList GlovePort::readings() const
             if (axis >= 3 && m_sensors[channel].calibrated)
                 corrected.append(physical - m_sensors[channel].bias[axis - 3]);
         }
-        result.append(QVariantMap{{QStringLiteral("values"), converted},
-                                  {QStringLiteral("raw"), raw},
-                                  {QStringLiteral("correctedGyro"), corrected}});
+        QVariantMap reading{{QStringLiteral("values"), converted},
+                            {QStringLiteral("raw"), raw},
+                            {QStringLiteral("correctedGyro"), corrected}};
+        if (channel == 10 && m_mag) {
+            QVariantList magneticField;
+            for (int axis = 0; axis < 3; ++axis)
+                magneticField.append(m_raw[11 * 6 + axis] * magneticMicroteslasPerCount);
+            reading.insert(QStringLiteral("magneticField"), magneticField);
+        }
+        result.append(reading);
     }
     return result;
 }
