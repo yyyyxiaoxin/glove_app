@@ -166,31 +166,49 @@ ApplicationWindow {
                 }
                 DragHandler {
                     id: pageDrag
-                    property bool paging: false
+                    // 0 waits for direction, 1 changes tabs, 2 changes the device overview.
+                    property int gesture: 0
+                    property var overview: null
                     target: null
                     xAxis.enabled: true
                     yAxis.enabled: false
                     maximumPointCount: 1
-                    enabled: !screens.itemAt(window.currentPage)?.item?.blocksPageSwipe
+                    enabled: active || !screens.itemAt(window.currentPage)?.item?.blocksPageSwipe
                     onActiveChanged: {
                         if (active) {
                             const screen = screens.itemAt(window.currentPage)?.item
-                            paging = !screen?.ownsOverviewSwipe?.(tabs, centroid.pressPosition)
-                            if (!paging)
-                                return
+                            overview = screen?.ownsOverviewSwipe?.(tabs, centroid.pressPosition) ? screen : null
+                            gesture = overview ? 0 : 1
                             snap.stop()
                             tabs.dragStart = tabs.pagePosition
-                        } else if (paging) {
-                            paging = false
+                        } else if (gesture === 1) {
+                            gesture = 0
                             const offset = tabs.pagePosition - tabs.dragStart
                             tabs.goTo(Math.max(0, Math.min(2, Math.round(tabs.dragStart)
                                 + (Math.abs(offset) > 0.26 ? Math.sign(offset) : 0))))
+                        } else if (gesture === 2) {
+                            gesture = 0
+                            overview.finishOverviewSwipe(false)
                         }
                     }
-                    onActiveTranslationChanged: if (active && paging && tabs.width > 0) {
+                    onCanceled: {
+                        if (gesture === 2)
+                            overview.finishOverviewSwipe(true)
+                    }
+                    onActiveTranslationChanged: if (active && tabs.width > 0) {
+                        const dx = activeTranslation.x
+                        if (gesture === 0 && dx !== 0)
+                            gesture = overview.overviewSection === 0 && dx > 0 ? 1 : 2
+                        if (gesture === 2) {
+                            overview.moveOverviewSwipe(dx)
+                            return
+                        }
+                        if (gesture !== 1)
+                            return
                         const origin = Math.round(tabs.dragStart)
+                        const offset = overview ? Math.max(0, dx) : dx
                         tabs.pagePosition = Math.max(Math.max(0, origin - 1),
-                            Math.min(Math.min(2, origin + 1), tabs.dragStart - activeTranslation.x / tabs.width))
+                            Math.min(Math.min(2, origin + 1), tabs.dragStart - offset / tabs.width))
                     }
                 }
             }
@@ -217,6 +235,9 @@ ApplicationWindow {
         ScrollView {
             id: scroll
             readonly property bool blocksPageSwipe: deviceContent.blocksPageSwipe
+            readonly property int overviewSection: deviceContent.section
+            function moveOverviewSwipe(delta) { deviceContent.dragSection(delta) }
+            function finishOverviewSwipe(cancelled) { deviceContent.finishSectionDrag(cancelled) }
             function ownsOverviewSwipe(source, position) {
                 return deviceContent.ownsOverviewSwipe(source, position)
             }

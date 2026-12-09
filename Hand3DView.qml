@@ -13,6 +13,8 @@ Rectangle {
     property real panX: 0
     property real panY: 0
     readonly property bool manipulating: modelTouch.active || orbit.active || pinch.active
+    signal overviewSwipeMoved(real delta)
+    signal overviewSwipeFinished(bool cancelled)
     radius: 23
     gradient: Gradient {
         GradientStop { position: 0; color: "#f7fffd" }
@@ -58,8 +60,29 @@ Rectangle {
         id: orbit
         target: null
         maximumPointCount: 1
+        property int gesture: 0
+        onActiveChanged: {
+            if (active) {
+                gesture = 0
+            } else if (gesture === 1) {
+                gesture = 0
+                root.overviewSwipeFinished(false)
+            }
+        }
+        onCanceled: {
+            if (gesture === 1) {
+                gesture = 0
+                root.overviewSwipeFinished(true)
+            }
+        }
         onTranslationChanged: (delta) => {
             if (active && !pinch.active) {
+                if (gesture === 0 && (activeTranslation.x !== 0 || activeTranslation.y !== 0))
+                    gesture = activeTranslation.x > 1.35 * Math.abs(activeTranslation.y) ? 1 : 2
+                if (gesture === 1) {
+                    root.overviewSwipeMoved(activeTranslation.x)
+                    return
+                }
                 root.yaw -= delta.x * 0.65
                 root.pitch = Math.max(-85, Math.min(85, root.pitch + delta.y * 0.55))
             }

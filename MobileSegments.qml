@@ -6,6 +6,8 @@ Rectangle {
     id: bar
     required property var labels
     property int currentIndex: 0
+    property real indicatorPosition: currentIndex
+    property bool animateIndicator: true
     property bool swipeEnabled: false
     readonly property bool interacting: scrubber.pressed
     readonly property bool scrubbing: scrubber.pressed && scrubber.moved
@@ -14,13 +16,16 @@ Rectangle {
     radius: 22
     color: "#e3e7e9"
     Rectangle {
-        x: 3 + bar.currentIndex * width
+        x: 3 + bar.indicatorPosition * width
         y: 3
         width: (bar.width - 6) / bar.labels.length
         height: bar.height - 6
         radius: height / 2
         color: "white"
-        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on x {
+            enabled: bar.animateIndicator
+            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        }
     }
     RowLayout {
         anchors.fill: parent

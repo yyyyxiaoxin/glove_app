@@ -12,9 +12,12 @@ ColumnLayout {
     required property string cardOrder
     required property int modelMode
     property int section: 0
+    property real sectionProgress: 0
+    property real sectionDragStart: 0
+    property bool sectionDragging: false
     property int viewMode: modelMode
     readonly property bool manipulating: cards.draggedCard !== null || !!preview.item?.manipulating
-    readonly property bool blocksPageSwipe: manipulating || photoTouch.active
+    readonly property bool blocksPageSwipe: manipulating || sectionDragging
         || sectionMode.interacting || !!preview.item?.scrubbing
     property Item expandedTile: null
     property bool preparePreview: false
@@ -24,7 +27,7 @@ ColumnLayout {
     spacing: 14
 
     function ownsOverviewSwipe(source, position) {
-        return deviceOverview.visible && deviceOverview.contains(deviceOverview.mapFromItem(source, position))
+        return overviewViewport.contains(overviewViewport.mapFromItem(source, position))
     }
 
     MobileSegments {
@@ -33,12 +36,43 @@ ColumnLayout {
         swipeEnabled: true
         labels: [qsTr("设备状态"), qsTr("3D 显示")]
         currentIndex: page.section
+        indicatorPosition: page.sectionProgress
+        animateIndicator: false
         onActivated: index => page.selectSection(index)
     }
     function selectSection(index) {
         if (index === 1)
             preparePreview = true
+        sectionSnap.stop()
         section = index
+        sectionSnap.to = index
+        sectionSnap.start()
+    }
+
+    function dragSection(delta) {
+        if (!sectionDragging) {
+            sectionSnap.stop()
+            preparePreview = true
+            sectionDragStart = sectionProgress
+            sectionDragging = true
+        }
+        sectionProgress = Math.max(0, Math.min(1, sectionDragStart - delta / overviewViewport.width))
+    }
+
+    function finishSectionDrag(cancelled) {
+        if (!sectionDragging)
+            return
+        sectionDragging = false
+        const delta = sectionProgress - sectionDragStart
+        selectSection(!cancelled && Math.abs(delta) > 0.23 ? (delta > 0 ? 1 : 0) : section)
+    }
+
+    NumberAnimation {
+        id: sectionSnap
+        target: page
+        property: "sectionProgress"
+        duration: 230
+        easing.type: Easing.OutCubic
     }
 
     Timer {
@@ -57,150 +91,146 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 14
-        RowLayout {
-            id: deviceOverview
-            visible: page.section === 0
+        Item {
+            id: overviewViewport
             Layout.fillWidth: true
-            Layout.bottomMargin: 12
-            spacing: 8
-            ColumnLayout {
-                Layout.preferredWidth: 116
-                Layout.maximumWidth: 116
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 20
+            Layout.bottomMargin: 12 * (1 - page.sectionProgress)
+            clip: true
+            readonly property real previewHeight: preview.item ? preview.item.implicitHeight : 408
+            implicitHeight: deviceOverview.implicitHeight
+                + (previewHeight - deviceOverview.implicitHeight) * page.sectionProgress
 
-                Repeater {
-                    model: [qsTr("左手"), qsTr("右手")]
-                    delegate: ColumnLayout {
-                        id: gloveRow
-                        required property int index
-                        required property string modelData
-                        readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
-                        Layout.fillWidth: true
-                        spacing: 5
+            RowLayout {
+                id: deviceOverview
+                x: -page.sectionProgress * overviewViewport.width
+                width: overviewViewport.width
+                height: implicitHeight
+                visible: page.sectionProgress < 1
+                spacing: 8
+                ColumnLayout {
+                    Layout.preferredWidth: 116
+                    Layout.maximumWidth: 116
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 20
 
-                        Label {
-                            text: gloveRow.modelData
-                            font.pixelSize: 18
-                            font.weight: Font.Medium
-                        }
-                        RowLayout {
-                            spacing: 7
-                            Rectangle {
-                                implicitWidth: 24
-                                implicitHeight: 24
-                                radius: 12
-                                color: "transparent"
-                                border.width: 2
-                                border.color: "#cfd8d6"
+                    Repeater {
+                        model: [qsTr("左手"), qsTr("右手")]
+                        delegate: ColumnLayout {
+                            id: gloveRow
+                            required property int index
+                            required property string modelData
+                            readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            Label {
+                                text: gloveRow.modelData
+                                font.pixelSize: 18
+                                font.weight: Font.Medium
+                            }
+                            RowLayout {
+                                spacing: 7
                                 Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 12
-                                    height: 7
-                                    radius: 2
+                                    implicitWidth: 24
+                                    implicitHeight: 24
+                                    radius: 12
                                     color: "transparent"
-                                    border.width: 1
-                                    border.color: "#61736c"
+                                    border.width: 2
+                                    border.color: "#cfd8d6"
                                     Rectangle {
-                                        anchors.left: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 2
-                                        height: 3
-                                        color: "#61736c"
+                                        anchors.centerIn: parent
+                                        width: 12
+                                        height: 7
+                                        radius: 2
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: "#61736c"
+                                        Rectangle {
+                                            anchors.left: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 2
+                                            height: 3
+                                            color: "#61736c"
+                                        }
                                     }
                                 }
+                                Label { text: qsTr("电量未上报"); color: "#586961"; font.pixelSize: 12 }
                             }
-                            Label { text: qsTr("电量未上报"); color: "#586961"; font.pixelSize: 12 }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: gloveRow.online ? qsTr("已收到姿态帧")
+                                    : page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
+                                color: gloveRow.online ? "#218465" : "#586961"
+                                font.pixelSize: 12
+                            }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: gloveRow.online ? qsTr("已收到姿态帧")
-                                : page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
-                            color: gloveRow.online ? "#218465" : "#586961"
-                            font.pixelSize: 12
-                        }
                     }
                 }
-            }
 
-            Image {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: 200
-                Layout.preferredHeight: 177
-                Layout.alignment: Qt.AlignVCenter
-                source: "assets/device/glove-pair.png"
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-            }
-            PointHandler {
-                id: photoTouch
-                property point start
-                property point displacement
-
-                onActiveChanged: {
-                    if (active) {
-                        start = point.scenePosition
-                        displacement = Qt.point(0, 0)
-                    } else if (displacement.x < -48
-                               && -displacement.x > 1.5 * Math.abs(displacement.y)) {
-                        page.selectSection(1)
-                    }
-                }
-                onPointChanged: if (active) {
-                    displacement = Qt.point(point.scenePosition.x - start.x,
-                                            point.scenePosition.y - start.y)
+                Image {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 200
+                    Layout.preferredHeight: 177
+                    Layout.alignment: Qt.AlignVCenter
+                    source: "assets/device/glove-pair.png"
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
                 }
             }
-        }
-        Loader {
-            id: preview
-            Layout.fillWidth: true
-            Layout.preferredHeight: item ? item.implicitHeight : 0
-            active: page.preparePreview
-            asynchronous: true
-            visible: page.section === 1 && status === Loader.Ready
-            sourceComponent: ColumnLayout {
-                spacing: 4
-                readonly property bool manipulating: handView.manipulating || handMode.scrubbing
-                readonly property bool scrubbing: handMode.interacting
-                Hand3DView {
-                    id: handView
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 360
-                    leftGlove: page.leftGlove
-                    rightGlove: page.rightGlove
-                    viewMode: page.viewMode
-                    tint: page.viewMode === 2 ? "#eae3fa" : page.tint
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    MobileButton {
-                        text: qsTr("重置视角")
-                        onClicked: handView.reset()
-                    }
-                    Item { Layout.fillWidth: true }
-                    MobileSegments {
-                        id: handMode
-                        Layout.preferredWidth: 190
-                        Layout.minimumWidth: 135
-                        Layout.maximumWidth: 190
+            Loader {
+                id: preview
+                x: (1 - page.sectionProgress) * overviewViewport.width
+                width: overviewViewport.width
+                height: overviewViewport.previewHeight
+                active: page.preparePreview
+                asynchronous: true
+                visible: page.sectionProgress > 0 && status === Loader.Ready
+                sourceComponent: ColumnLayout {
+                    spacing: 4
+                    readonly property bool manipulating: handView.manipulating || handMode.scrubbing
+                    readonly property bool scrubbing: handMode.interacting
+                    Hand3DView {
+                        id: handView
                         Layout.fillWidth: true
-                        implicitHeight: 38
-                        swipeEnabled: true
-                        labels: [qsTr("双手"), qsTr("左手"), qsTr("右手")]
-                        currentIndex: page.viewMode
-                        onActivated: index => page.viewMode = index
+                        Layout.preferredHeight: 360
+                        leftGlove: page.leftGlove
+                        rightGlove: page.rightGlove
+                        viewMode: page.viewMode
+                        onOverviewSwipeMoved: delta => page.dragSection(delta)
+                        onOverviewSwipeFinished: cancelled => page.finishSectionDrag(cancelled)
+                        tint: page.viewMode === 2 ? "#eae3fa" : page.tint
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        MobileButton {
+                            text: qsTr("重置视角")
+                            onClicked: handView.reset()
+                        }
+                        Item { Layout.fillWidth: true }
+                        MobileSegments {
+                            id: handMode
+                            Layout.preferredWidth: 190
+                            Layout.minimumWidth: 135
+                            Layout.maximumWidth: 190
+                            Layout.fillWidth: true
+                            implicitHeight: 38
+                            swipeEnabled: true
+                            labels: [qsTr("双手"), qsTr("左手"), qsTr("右手")]
+                            currentIndex: page.viewMode
+                            onActivated: index => page.viewMode = index
+                        }
                     }
                 }
             }
-        }
-        BusyIndicator {
-            Layout.alignment: Qt.AlignHCenter
-            visible: page.section === 1 && preview.status === Loader.Loading
-            running: visible
+            BusyIndicator {
+                x: preview.x + (preview.width - width) / 2
+                y: (overviewViewport.height - height) / 2
+                visible: page.sectionProgress > 0 && preview.status === Loader.Loading
+                running: visible
+            }
         }
         Item {
             id: cards
