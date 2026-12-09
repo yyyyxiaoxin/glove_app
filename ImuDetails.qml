@@ -11,13 +11,46 @@ Page {
     signal back()
     property int selectedChannel: 0
     property int metric: 0
+    property real metricPosition: 0
+    property int viewIndex: 0
+    property real viewPosition: 0
+
+    function clamp(value) { return Math.max(0, Math.min(1, value)) }
+
+    function setMetric(index) {
+        metric = index
+        metricSlide.stop()
+        metricSlide.to = index
+        metricSlide.start()
+    }
+
+    function showView(index) {
+        viewIndex = index
+        viewSlide.stop()
+        viewSlide.to = index
+        viewSlide.start()
+    }
+
+    NumberAnimation {
+        id: metricSlide
+        target: page
+        property: "metricPosition"
+        duration: 210
+        easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+        id: viewSlide
+        target: page
+        property: "viewPosition"
+        duration: 240
+        easing.type: Easing.OutCubic
+    }
     readonly property bool magneticExpanded: selectedChannel === 10
     property real magneticReveal: magneticExpanded ? 1 : 0
     readonly property int channelCount: 11
     readonly property color ink: "#18342d"
     readonly property color muted: "#526963"
     readonly property color green: "#147557"
-    readonly property var hands: [leftGlove, rightGlove]
     readonly property var handNames: [qsTr("左手"), qsTr("右手")]
     property var frames: [[], []]
     readonly property var statuses: [leftGlove.status, rightGlove.status]
@@ -32,8 +65,8 @@ Page {
         return reading && reading[group.field] ? reading[group.field].slice(group.offset, group.offset + 3) : []
     }
 
-    function magnitude(hand, channel) {
-        const values = axes(hand, channel, groups[metric])
+    function magnitude(hand, channel, mode = metric) {
+        const values = axes(hand, channel, groups[mode])
         return values.length === 3 ? Math.hypot(values[0], values[1], values[2]) : -1
     }
 
@@ -64,66 +97,23 @@ Page {
     }
 
     background: Rectangle { color: page.surfaceColor }
-    header: ToolBar {
-        implicitHeight: 54
-        background: Rectangle { color: page.surfaceColor }
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            spacing: 3
-            ToolButton {
-                id: backButton
-                readonly property bool feedbackActive: down || backFeedback.running
-                implicitWidth: 46
-                implicitHeight: 46
-                padding: 0
-                text: qsTr("返回")
-                onClicked: if (!backFeedback.running) backFeedback.start()
-                Timer {
-                    id: backFeedback
-                    interval: 100
-                    onTriggered: page.back()
-                }
-                background: Rectangle {
-                    radius: 15
-                    color: backButton.feedbackActive || backButton.visualFocus
-                           ? "#dce0e3" : page.surfaceColor
-                    Behavior on color { ColorAnimation { duration: 90 } }
-                }
-                contentItem: Item {
-                    Item {
-                        anchors.centerIn: parent
-                        width: 18
-                        height: 18
-                        scale: backButton.feedbackActive ? 0.86 : 1
-                        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                        Rectangle { x: 2; y: 8; width: 15; height: 2; radius: 1; color: page.ink }
-                        Rectangle {
-                            x: 2; y: 8; width: 8; height: 2; radius: 1; color: page.ink
-                            transformOrigin: Item.Left
-                            rotation: -45
-                        }
-                        Rectangle {
-                            x: 2; y: 8; width: 8; height: 2; radius: 1; color: page.ink
-                            transformOrigin: Item.Left
-                            rotation: 45
-                        }
-                    }
-                }
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("双手数据")
-                color: page.ink
-                font.pixelSize: 23
-                font.bold: true
-            }
-        }
+    header: DetailHeader {
+        surfaceColor: page.surfaceColor
+        title: qsTr("双手数据")
+        onBack: page.back()
     }
+
+    Item {
+        id: viewport
+        anchors.fill: parent
+        clip: true
 
     ScrollView {
         id: scroll
-        anchors.fill: parent
+        x: page.viewPosition * viewport.width
+        width: viewport.width
+        height: viewport.height
+        clip: true
         contentWidth: availableWidth
         contentHeight: content.height + 24
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -137,6 +127,7 @@ Page {
             spacing: 10
 
             Rectangle {
+                id: chartCard
                 Layout.fillWidth: true
                 implicitHeight: chartContent.implicitHeight + 26
                 radius: 22
@@ -150,6 +141,10 @@ Page {
                     anchors.margins: 13
                     spacing: 7
 
+                    ColumnLayout {
+                        id: metricArea
+                        Layout.fillWidth: true
+                        spacing: 7
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
@@ -165,11 +160,27 @@ Page {
                             implicitHeight: 32
                             labels: [page.groups[0].name, page.groups[1].name]
                             currentIndex: page.metric
-                            onActivated: index => page.metric = index
+                            indicatorPosition: page.metricPosition
+                            animateIndicator: false
+                            onActivated: index => page.setMetric(index)
                         }
                     }
+                        Item {
+                            id: summaryViewport
+                            Layout.fillWidth: true
+                            implicitHeight: summaries.implicitHeight
+                            clip: true
+                            Row {
+                                id: summaries
+                                x: -page.metricPosition * summaryViewport.width
+                                Repeater {
+                                    model: 2
                     RowLayout {
-                        Layout.fillWidth: true
+                        id: summaryRow
+                        required property int index
+                        readonly property int mode: index
+                        width: summaryViewport.width
+                        height: implicitHeight
                         spacing: 8
                         Repeater {
                             model: page.handNames
@@ -177,7 +188,7 @@ Page {
                                 id: readout
                                 required property int index
                                 required property string modelData
-                                readonly property real total: page.magnitude(index, page.selectedChannel)
+                                readonly property real total: page.magnitude(index, page.selectedChannel, summaryRow.mode)
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 spacing: 0
@@ -201,7 +212,7 @@ Page {
                                     Label {
                                         Layout.alignment: Qt.AlignBaseline
                                         Layout.fillWidth: true
-                                        text: page.groups[page.metric].unit
+                                        text: page.groups[summaryRow.mode].unit
                                         color: page.muted
                                         font.pixelSize: 12
                                     }
@@ -269,8 +280,21 @@ Page {
                             }
                         }
                     }
+                                }
+                            }
+                        }
+                        HorizontalSwipe {
+                            onMoved: dx => page.metricPosition = page.clamp(page.metric - dx / metricArea.width)
+                            onFinished: dx => page.setMetric(Math.abs(dx) > 45 ? (dx < 0 ? 1 : 0) : page.metric)
+                            onCancelled: page.setMetric(page.metric)
+                        }
+                    }
                     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e6eeea" }
 
+                    ColumnLayout {
+                        id: plotArea
+                        Layout.fillWidth: true
+                        spacing: 7
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 4
@@ -407,6 +431,8 @@ Page {
                         MouseArea {
                             id: scrubber
                             property real trackStart: 0
+                            property point start
+                            property int direction: 0
                             x: plot.halfWidth
                             width: plot.axisWidth
                             height: plot.height
@@ -415,14 +441,29 @@ Page {
                                 plot.forceActiveFocus(Qt.MouseFocusReason)
                                 // Use the original track position for this gesture while the readout animates.
                                 trackStart = mapToItem(page, 0, 0).y
-                                page.selectChannel(Math.floor(mouse.y / plot.rowHeight))
+                                start = mapToItem(page, mouse.x, mouse.y)
+                                direction = 0
                             }
                             onPositionChanged: mouse => {
-                                if (pressed) {
-                                    const y = mapToItem(page, mouse.x, mouse.y).y - trackStart
-                                    page.selectChannel(Math.floor(y / plot.rowHeight))
-                                }
+                                if (!pressed)
+                                    return
+                                const point = mapToItem(page, mouse.x, mouse.y)
+                                const dx = point.x - start.x
+                                const dy = point.y - start.y
+                                if (direction === 0 && Math.max(Math.abs(dx), Math.abs(dy)) > 9)
+                                    direction = Math.abs(dx) > Math.abs(dy) ? 1 : 2
+                                if (direction === 1)
+                                    page.viewPosition = page.clamp(dx / plotArea.width)
+                                else if (direction === 2)
+                                    page.selectChannel(Math.floor((point.y - trackStart) / plot.rowHeight))
                             }
+                            onReleased: mouse => {
+                                if (direction === 1)
+                                    page.showView(mapToItem(page, mouse.x, mouse.y).x - start.x > 48 ? 1 : 0)
+                                else if (direction === 0)
+                                    page.selectChannel(Math.floor(mouse.y / plot.rowHeight))
+                            }
+                            onCanceled: if (direction === 1) page.showView(0)
                         }
                     }
                     Label {
@@ -447,72 +488,37 @@ Page {
                         color: page.muted
                         font.pixelSize: 11
                     }
-                }
-            }
-
-            GloveCard {
-                title: qsTr("手套校准")
-                Layout.fillWidth: true
-
-                Repeater {
-                    model: page.hands
-                    delegate: ColumnLayout {
-                        id: calibration
-                        required property int index
-                        required property GlovePort modelData
-                        readonly property var metrics: page.statuses[index]
-                        Layout.fillWidth: true
-                        spacing: 4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Label {
-                                Layout.fillWidth: true
-                                text: page.handNames[calibration.index]
-                                color: page.ink
-                                font.bold: true
-                            }
-                            Label {
-                                text: calibration.metrics.calibrating ? qsTr("采样中…")
-                                    : qsTr("归零 %1/11  ·  对齐 %2/11")
-                                        .arg(calibration.metrics.calibrated).arg(calibration.metrics.aligned)
-                                color: page.muted
-                                font.pixelSize: 12
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            MobileButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 40
-                                text: qsTr("张手归零")
-                                enabled: calibration.metrics.streaming && !calibration.metrics.calibrating
-                                onClicked: calibration.modelData.calibrate()
-                            }
-                            MobileButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 40
-                                text: qsTr("抬指对齐")
-                                enabled: calibration.metrics.streaming && !calibration.metrics.calibrating
-                                         && calibration.metrics.calibrated > 0
-                                onClicked: calibration.modelData.calibrateAxes()
-                            }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: calibration.metrics.error || ""
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 12
-                            color: "#9b451f"
+                        ViewButtons { Layout.alignment: Qt.AlignRight }
+                        HorizontalSwipe {
+                            enabled: !scrubber.pressed
+                            onMoved: dx => page.viewPosition = page.clamp(dx / plotArea.width)
+                            onFinished: dx => page.showView(dx > 48 ? 1 : 0)
+                            onCancelled: page.showView(0)
                         }
                     }
                 }
             }
+        }
+    }
 
+        ScrollView {
+            id: axisScroll
+            x: (page.viewPosition - 1) * viewport.width
+            width: viewport.width
+            height: viewport.height
+            clip: true
+            contentWidth: availableWidth
+            contentHeight: axisCard.height + 24
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             GloveCard {
                 title: qsTr("全部轴数据")
-                Layout.fillWidth: true
+                id: axisCard
+                x: (axisScroll.availableWidth - width) / 2
+                y: 4
+                width: Math.min(640, axisScroll.availableWidth - 24)
+                height: implicitHeight
+
+                ViewButtons { Layout.alignment: Qt.AlignRight }
 
                 Repeater {
                     model: page.handNames
@@ -583,6 +589,86 @@ Page {
                             }
                             color: page.muted
                             font.pixelSize: 11
+                        }
+                    }
+                }
+            }
+            HorizontalSwipe {
+                onMoved: dx => page.viewPosition = page.clamp(1 + dx / axisScroll.width)
+                onFinished: dx => page.showView(dx < -48 ? 0 : 1)
+                onCancelled: page.showView(1)
+            }
+        }
+    }
+
+    component HorizontalSwipe: DragHandler {
+        id: swipe
+        target: null
+        xAxis.enabled: true
+        yAxis.enabled: false
+        maximumPointCount: 1
+        property real distance: 0
+        signal moved(real dx)
+        signal finished(real dx)
+        signal cancelled()
+        onActiveChanged: {
+            if (!active) {
+                finished(distance)
+                distance = 0
+            }
+        }
+        onActiveTranslationChanged: if (active) {
+            distance = activeTranslation.x
+            moved(distance)
+        }
+        onCanceled: {
+            distance = 0
+            cancelled()
+        }
+    }
+
+    component ViewButtons: RowLayout {
+        spacing: 4
+        Repeater {
+            model: [qsTr("IMU 柱状图"), qsTr("全部轴数据")]
+            delegate: ToolButton {
+                id: viewButton
+                required property int index
+                required property string modelData
+                implicitWidth: 38
+                implicitHeight: 34
+                text: modelData
+                checkable: true
+                checked: page.viewIndex === index
+                onClicked: page.showView(index)
+                background: Rectangle {
+                    radius: 10
+                    color: viewButton.checked || viewButton.down ? "#e3eeea" : "transparent"
+                }
+                contentItem: Item {
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 3
+                        visible: viewButton.index === 0
+                        Repeater {
+                            model: [6, 12, 17]
+                            delegate: Rectangle {
+                                required property int modelData
+                                y: 17 - modelData
+                                width: 3
+                                height: modelData
+                                radius: 1.5
+                                color: page.green
+                            }
+                        }
+                    }
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 3
+                        visible: viewButton.index === 1
+                        Repeater {
+                            model: 3
+                            delegate: Rectangle { width: 16; height: 2; radius: 1; color: page.green }
                         }
                     }
                 }

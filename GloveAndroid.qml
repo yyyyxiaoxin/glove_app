@@ -93,6 +93,15 @@ ApplicationWindow {
         }
     }
     Component {
+        id: calibrationScreen
+        DeviceCalibration {
+            leftGlove: leftReceiver
+            rightGlove: rightReceiver
+            surfaceColor: window.color
+            onBack: if (pages.depth > 1) pages.popCurrentItem()
+        }
+    }
+    Component {
         id: mainScreen
         Page {
             background: Rectangle { color: window.color }
@@ -106,6 +115,40 @@ ApplicationWindow {
                     text: window.titles[window.currentPage]
                     font.pixelSize: 27
                     font.bold: true
+                }
+                ToolButton {
+                    id: menuButton
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 46
+                    implicitHeight: 46
+                    text: qsTr("更多功能")
+                    onClicked: mainMenu.open()
+                    background: Rectangle {
+                        radius: 14
+                        color: menuButton.down || mainMenu.visible ? "#dce0e3" : "transparent"
+                    }
+                    contentItem: Item {
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 4
+                            Repeater {
+                                model: 3
+                                delegate: Rectangle { width: 20; height: 2; radius: 1; color: "#193832" }
+                            }
+                        }
+                    }
+                    Menu {
+                        id: mainMenu
+                        x: menuButton.width - width
+                        y: menuButton.height
+                        width: 160
+                        MenuItem {
+                            text: qsTr("设备校准")
+                            onTriggered: if (pages.depth === 1 && !pages.busy) pages.pushItem(calibrationScreen)
+                        }
+                    }
                 }
             }
             footer: ToolBar {
