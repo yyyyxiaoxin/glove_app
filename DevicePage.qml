@@ -14,6 +14,8 @@ ColumnLayout {
     property int section: 0
     property int viewMode: modelMode
     readonly property bool manipulating: cards.draggedCard !== null || !!preview.item?.manipulating
+    readonly property bool blocksPageSwipe: manipulating || photoTouch.active
+        || sectionMode.interacting || !!preview.item?.scrubbing
     property Item expandedTile: null
     property bool preparePreview: false
     signal cardOrderCommitted(string order)
@@ -21,16 +23,24 @@ ColumnLayout {
     signal openFeature(Item tile, int index, string title, string status)
     spacing: 14
 
+    function ownsOverviewSwipe(source, position) {
+        return deviceOverview.visible && deviceOverview.contains(deviceOverview.mapFromItem(source, position))
+    }
+
     MobileSegments {
+        id: sectionMode
         Layout.fillWidth: true
+        swipeEnabled: true
         labels: [qsTr("设备状态"), qsTr("3D 显示")]
         currentIndex: page.section
-        onActivated: index => {
-            if (index === 1)
-                page.preparePreview = true
-            page.section = index
-        }
+        onActivated: index => page.selectSection(index)
     }
+    function selectSection(index) {
+        if (index === 1)
+            preparePreview = true
+        section = index
+    }
+
     Timer {
         interval: 400
         running: page.visible && !page.preparePreview
@@ -46,9 +56,10 @@ ColumnLayout {
     }
     ColumnLayout {
         Layout.fillWidth: true
-        visible: page.section === 0
         spacing: 14
         RowLayout {
+            id: deviceOverview
+            visible: page.section === 0
             Layout.fillWidth: true
             Layout.bottomMargin: 12
             spacing: 8
@@ -123,6 +134,73 @@ ColumnLayout {
                 fillMode: Image.PreserveAspectFit
                 smooth: true
             }
+            PointHandler {
+                id: photoTouch
+                property point start
+                property point displacement
+
+                onActiveChanged: {
+                    if (active) {
+                        start = point.scenePosition
+                        displacement = Qt.point(0, 0)
+                    } else if (displacement.x < -48
+                               && -displacement.x > 1.5 * Math.abs(displacement.y)) {
+                        page.selectSection(1)
+                    }
+                }
+                onPointChanged: if (active) {
+                    displacement = Qt.point(point.scenePosition.x - start.x,
+                                            point.scenePosition.y - start.y)
+                }
+            }
+        }
+        Loader {
+            id: preview
+            Layout.fillWidth: true
+            Layout.preferredHeight: item ? item.implicitHeight : 0
+            active: page.preparePreview
+            asynchronous: true
+            visible: page.section === 1 && status === Loader.Ready
+            sourceComponent: ColumnLayout {
+                spacing: 4
+                readonly property bool manipulating: handView.manipulating || handMode.scrubbing
+                readonly property bool scrubbing: handMode.interacting
+                Hand3DView {
+                    id: handView
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 360
+                    leftGlove: page.leftGlove
+                    rightGlove: page.rightGlove
+                    viewMode: page.viewMode
+                    tint: page.viewMode === 2 ? "#eae3fa" : page.tint
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    MobileButton {
+                        text: qsTr("重置视角")
+                        onClicked: handView.reset()
+                    }
+                    Item { Layout.fillWidth: true }
+                    MobileSegments {
+                        id: handMode
+                        Layout.preferredWidth: 190
+                        Layout.minimumWidth: 135
+                        Layout.maximumWidth: 190
+                        Layout.fillWidth: true
+                        implicitHeight: 38
+                        swipeEnabled: true
+                        labels: [qsTr("双手"), qsTr("左手"), qsTr("右手")]
+                        currentIndex: page.viewMode
+                        onActivated: index => page.viewMode = index
+                    }
+                }
+            }
+        }
+        BusyIndicator {
+            Layout.alignment: Qt.AlignHCenter
+            visible: page.section === 1 && preview.status === Loader.Loading
+            running: visible
         }
         Item {
             id: cards
@@ -351,38 +429,4 @@ ColumnLayout {
         }
     }
 
-    Loader {
-        id: preview
-        Layout.fillWidth: true
-        active: page.preparePreview
-        asynchronous: true
-        visible: page.section === 1 && status === Loader.Ready
-        sourceComponent: ColumnLayout {
-            readonly property bool manipulating: handView.manipulating
-            MobileSegments {
-                Layout.fillWidth: true
-                labels: [qsTr("双手"), qsTr("左手"), qsTr("右手")]
-                currentIndex: page.viewMode
-                onActivated: index => page.viewMode = index
-            }
-            Hand3DView {
-                id: handView
-                Layout.fillWidth: true
-                Layout.preferredHeight: 360
-                leftGlove: page.leftGlove
-                rightGlove: page.rightGlove
-                viewMode: page.viewMode
-                tint: page.viewMode === 2 ? "#eae3fa" : page.tint
-            }
-            MobileButton {
-                text: qsTr("重置视角")
-                onClicked: handView.reset()
-            }
-        }
-    }
-    BusyIndicator {
-        Layout.alignment: Qt.AlignHCenter
-        visible: page.section === 1 && preview.status === Loader.Loading
-        running: visible
-    }
 }

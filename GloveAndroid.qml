@@ -166,6 +166,7 @@ ApplicationWindow {
                 }
                 DragHandler {
                     id: pageDrag
+                    property bool paging: false
                     target: null
                     xAxis.enabled: true
                     yAxis.enabled: false
@@ -173,15 +174,20 @@ ApplicationWindow {
                     enabled: !screens.itemAt(window.currentPage)?.item?.blocksPageSwipe
                     onActiveChanged: {
                         if (active) {
+                            const screen = screens.itemAt(window.currentPage)?.item
+                            paging = !screen?.ownsOverviewSwipe?.(tabs, centroid.pressPosition)
+                            if (!paging)
+                                return
                             snap.stop()
                             tabs.dragStart = tabs.pagePosition
-                        } else {
+                        } else if (paging) {
+                            paging = false
                             const offset = tabs.pagePosition - tabs.dragStart
                             tabs.goTo(Math.max(0, Math.min(2, Math.round(tabs.dragStart)
                                 + (Math.abs(offset) > 0.26 ? Math.sign(offset) : 0))))
                         }
                     }
-                    onActiveTranslationChanged: if (active && tabs.width > 0) {
+                    onActiveTranslationChanged: if (active && paging && tabs.width > 0) {
                         const origin = Math.round(tabs.dragStart)
                         tabs.pagePosition = Math.max(Math.max(0, origin - 1),
                             Math.min(Math.min(2, origin + 1), tabs.dragStart - activeTranslation.x / tabs.width))
@@ -210,7 +216,10 @@ ApplicationWindow {
         id: deviceScreen
         ScrollView {
             id: scroll
-            readonly property bool blocksPageSwipe: deviceContent.manipulating
+            readonly property bool blocksPageSwipe: deviceContent.blocksPageSwipe
+            function ownsOverviewSwipe(source, position) {
+                return deviceContent.ownsOverviewSwipe(source, position)
+            }
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             DevicePage {

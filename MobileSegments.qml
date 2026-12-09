@@ -6,6 +6,9 @@ Rectangle {
     id: bar
     required property var labels
     property int currentIndex: 0
+    property bool swipeEnabled: false
+    readonly property bool interacting: scrubber.pressed
+    readonly property bool scrubbing: scrubber.pressed && scrubber.moved
     signal activated(int index)
     implicitHeight: 44
     radius: 22
@@ -44,5 +47,31 @@ Rectangle {
                 onClicked: bar.activated(index)
             }
         }
+    }
+    MouseArea {
+        id: scrubber
+        anchors.fill: parent
+        enabled: bar.swipeEnabled
+        preventStealing: true
+        property real startX: 0
+        property bool moved: false
+
+        function selectAt(x) {
+            const index = Math.floor((x - 3) * bar.labels.length / (width - 6))
+            const next = Math.max(0, Math.min(bar.labels.length - 1, index))
+            if (next !== bar.currentIndex)
+                bar.activated(next)
+        }
+        onPressed: mouse => {
+            startX = mouse.x
+            moved = false
+        }
+        onPositionChanged: mouse => {
+            if (pressed && (moved || Math.abs(mouse.x - startX) > 8)) {
+                moved = true
+                selectAt(mouse.x)
+            }
+        }
+        onReleased: mouse => selectAt(mouse.x)
     }
 }
