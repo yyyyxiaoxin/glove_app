@@ -124,29 +124,68 @@ ApplicationWindow {
                             Layout.preferredWidth: 1
                             text: modelData
                             iconIndex: index
-                            selected: window.currentPage === index
-                            onClicked: {
-                                if (window.currentPage !== index) {
-                                    window.currentPage = index
-                                    tabs.replaceCurrentItem([captureScreen, deviceScreen, settingsScreen][index],
-                                                            {}, StackView.ReplaceTransition)
-                                }
-                            }
+                            selection: Math.max(0, 1 - Math.abs(index - tabs.pagePosition))
+                            onClicked: if (!pageDrag.active) tabs.goTo(index)
                         }
                     }
                 }
             }
-            StackView {
+            Item {
                 id: tabs
+                property real pagePosition: 1
+                property real dragStart: 1
                 anchors.fill: parent
                 clip: true
-                initialItem: deviceScreen
-                replaceEnter: Transition {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 }
-                    NumberAnimation { property: "x"; from: 18; to: 0; duration: 300; easing.type: Easing.OutCubic }
+
+                function goTo(index) {
+                    snap.stop()
+                    window.currentPage = index
+                    snap.to = index
+                    snap.start()
                 }
-                replaceExit: Transition {
-                    NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 210 }
+
+                NumberAnimation {
+                    id: snap
+                    target: tabs
+                    property: "pagePosition"
+                    duration: 240
+                    easing.type: Easing.OutCubic
+                }
+                Row {
+                    x: -tabs.pagePosition * tabs.width
+                    Repeater {
+                        id: screens
+                        model: [captureScreen, deviceScreen, settingsScreen]
+                        delegate: Loader {
+                            required property Component modelData
+                            width: tabs.width
+                            height: tabs.height
+                            sourceComponent: modelData
+                        }
+                    }
+                }
+                DragHandler {
+                    id: pageDrag
+                    target: null
+                    xAxis.enabled: true
+                    yAxis.enabled: false
+                    maximumPointCount: 1
+                    enabled: !screens.itemAt(window.currentPage)?.item?.blocksPageSwipe
+                    onActiveChanged: {
+                        if (active) {
+                            snap.stop()
+                            tabs.dragStart = tabs.pagePosition
+                        } else {
+                            const offset = tabs.pagePosition - tabs.dragStart
+                            tabs.goTo(Math.max(0, Math.min(2, Math.round(tabs.dragStart)
+                                + (Math.abs(offset) > 0.26 ? Math.sign(offset) : 0))))
+                        }
+                    }
+                    onActiveTranslationChanged: if (active && tabs.width > 0) {
+                        const origin = Math.round(tabs.dragStart)
+                        tabs.pagePosition = Math.max(Math.max(0, origin - 1),
+                            Math.min(Math.min(2, origin + 1), tabs.dragStart - activeTranslation.x / tabs.width))
+                    }
                 }
             }
         }
@@ -171,6 +210,7 @@ ApplicationWindow {
         id: deviceScreen
         ScrollView {
             id: scroll
+            readonly property bool blocksPageSwipe: deviceContent.manipulating
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             DevicePage {

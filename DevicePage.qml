@@ -15,6 +15,7 @@ ColumnLayout {
     property int viewMode: modelMode
     readonly property bool manipulating: cards.draggedCard !== null || !!preview.item?.manipulating
     property Item expandedTile: null
+    property bool preparePreview: false
     signal cardOrderCommitted(string order)
     signal openImuDetails()
     signal openFeature(Item tile, int index, string title, string status)
@@ -24,7 +25,16 @@ ColumnLayout {
         Layout.fillWidth: true
         labels: [qsTr("设备状态"), qsTr("3D 显示")]
         currentIndex: page.section
-        onActivated: index => page.section = index
+        onActivated: index => {
+            if (index === 1)
+                page.preparePreview = true
+            page.section = index
+        }
+    }
+    Timer {
+        interval: 400
+        running: page.visible && !page.preparePreview
+        onTriggered: page.preparePreview = true
     }
     Label {
         Layout.fillWidth: true
@@ -40,12 +50,13 @@ ColumnLayout {
         spacing: 14
         RowLayout {
             Layout.fillWidth: true
+            Layout.bottomMargin: 12
             spacing: 8
             ColumnLayout {
                 Layout.preferredWidth: 116
                 Layout.maximumWidth: 116
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 12
+                spacing: 20
 
                 Repeater {
                     model: [qsTr("左手"), qsTr("右手")]
@@ -60,7 +71,7 @@ ColumnLayout {
                         Label {
                             text: gloveRow.modelData
                             font.pixelSize: 18
-                            font.bold: true
+                            font.weight: Font.Medium
                         }
                         RowLayout {
                             spacing: 7
@@ -177,7 +188,7 @@ ColumnLayout {
                             text: featureTile.text
                             wrapMode: Text.Wrap
                             font.pixelSize: 16
-                            font.bold: true
+                            font.weight: Font.Medium
                         }
                         Label {
                             Layout.fillWidth: true
@@ -200,7 +211,7 @@ ColumnLayout {
             contentItem: ColumnLayout {
                 spacing: 9
                 RowLayout {
-                    Label { Layout.fillWidth: true; text: dataTile.text; font.pixelSize: 17; font.bold: true }
+                    Label { Layout.fillWidth: true; text: dataTile.text; font.pixelSize: 17; font.weight: Font.Medium }
                     Label { text: "›"; color: "#63717a"; font.pixelSize: 20 }
                 }
                 RowLayout {
@@ -267,16 +278,13 @@ ColumnLayout {
             color: surface.showingPress ? "#e2e5e8" : "white"
             Behavior on color { ColorAnimation { duration: 85 } }
         }
-        onClicked: if (!pressFeedback.running && !releaseFeedback.running) pressFeedback.start()
+        onClicked: if (!pressFeedback.running) {
+            pressFeedback.start()
+            surface.confirmed()
+        }
         Timer {
             id: pressFeedback
             interval: 75
-            onTriggered: releaseFeedback.start()
-        }
-        Timer {
-            id: releaseFeedback
-            interval: 210
-            onTriggered: if (surface.visible) surface.confirmed()
         }
     }
 
@@ -346,8 +354,9 @@ ColumnLayout {
     Loader {
         id: preview
         Layout.fillWidth: true
-        active: page.section === 1
-        visible: active
+        active: page.preparePreview
+        asynchronous: true
+        visible: page.section === 1 && status === Loader.Ready
         sourceComponent: ColumnLayout {
             readonly property bool manipulating: handView.manipulating
             MobileSegments {
@@ -370,5 +379,10 @@ ColumnLayout {
                 onClicked: handView.reset()
             }
         }
+    }
+    BusyIndicator {
+        Layout.alignment: Qt.AlignHCenter
+        visible: page.section === 1 && preview.status === Loader.Loading
+        running: visible
     }
 }

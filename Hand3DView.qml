@@ -12,7 +12,7 @@ Rectangle {
     property real pitch: -12
     property real panX: 0
     property real panY: 0
-    readonly property bool manipulating: orbit.active || pinch.active
+    readonly property bool manipulating: modelTouch.active || orbit.active || pinch.active
     radius: 23
     gradient: Gradient {
         GradientStop { position: 0; color: "#f7fffd" }
@@ -53,6 +53,7 @@ Rectangle {
         color: "#24544d"
         font.weight: Font.DemiBold
     }
+    PointHandler { id: modelTouch }
     DragHandler {
         id: orbit
         target: null

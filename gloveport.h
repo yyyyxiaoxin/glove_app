@@ -53,6 +53,7 @@ private:
         QVector3D bias, gravity;
         bool calibrated = false;
         bool aligned = false;
+        bool attitudeReady = false;
     };
 
     struct StationarySamples {
@@ -68,6 +69,10 @@ private:
     };
 
     void reset();
+#ifdef Q_OS_ANDROID
+    void restoreCalibration();
+    void saveCalibration() const;
+#endif
 #ifdef Q_OS_WIN
     void read();
     void parseLine(QByteArray line);

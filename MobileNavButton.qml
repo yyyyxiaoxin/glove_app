@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 Button {
     id: control
     required property int iconIndex
-    required property bool selected
+    required property real selection
     readonly property color accent: ["#247c70", "#5d65a9", "#ad642b"][iconIndex]
     implicitHeight: 58
     padding: 0
@@ -15,10 +15,9 @@ Button {
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            height: control.selected ? parent.height : 0
+            height: control.selection * parent.height
             radius: 16
             color: "#e3e7e9"
-            Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
         }
     }
     contentItem: Column {
@@ -31,8 +30,10 @@ Button {
             Canvas {
                 id: glyph
                 anchors.fill: parent
-                property color ink: control.selected ? control.accent : "#767f87"
-                Behavior on ink { ColorAnimation { duration: 280 } }
+                property color neutral: "#767f87"
+                property color ink: Qt.rgba(neutral.r + (control.accent.r - neutral.r) * control.selection,
+                                            neutral.g + (control.accent.g - neutral.g) * control.selection,
+                                            neutral.b + (control.accent.b - neutral.b) * control.selection, 1)
                 onInkChanged: requestPaint()
                 onPaint: {
                     const ctx = getContext("2d")

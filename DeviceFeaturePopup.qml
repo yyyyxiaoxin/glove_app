@@ -75,7 +75,8 @@ Popup {
             width: overlay.origin.width + (popup.targetWidth - overlay.origin.width) * popup.progress
             height: overlay.origin.height + (popup.targetHeight - overlay.origin.height) * popup.progress
             radius: 22 + Math.min(1, popup.progress) * 4
-            color: Qt.rgba(1, 1, 1, 1 - 0.14 * Math.min(1, popup.progress))
+            readonly property real whiteLevel: 0.9 + 0.1 * Math.min(1, popup.progress * 4)
+            color: Qt.rgba(whiteLevel, whiteLevel, whiteLevel, 1 - 0.14 * Math.min(1, popup.progress))
             border.color: "#aaffffff"
             clip: true
 
@@ -95,7 +96,7 @@ Popup {
                     text: popup.tileTitle
                     wrapMode: Text.Wrap
                     font.pixelSize: 16
-                    font.bold: true
+                    font.weight: Font.Medium
                 }
                 Label {
                     Layout.fillWidth: true

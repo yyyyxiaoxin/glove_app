@@ -1,6 +1,7 @@
 #include "gloveport.h"
 
 #include <QRegularExpression>
+#include <QSettings>
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
@@ -183,7 +184,7 @@ QVariantList GlovePort::rotations() const
     QVariantList result;
     for (int i = 0; i < 11; ++i) {
         const auto &sensor = m_sensors[i];
-        const bool valid = fresh() && (m_mask & (1 << i)) && sensor.calibrated;
+        const bool valid = fresh() && (m_mask & (1 << i)) && sensor.calibrated && sensor.attitudeReady;
         result.append(valid ? QVariant::fromValue(
             (sensor.attitude * sensor.neutral.conjugated()).normalized()) : QVariant{});
     }
@@ -258,6 +259,9 @@ void GlovePort::reset()
         m_buffer.clear();
         m_error.clear();
         m_sensors = {};
+#ifdef Q_OS_ANDROID
+        restoreCalibration();
+#endif
         m_lastReceipt = m_lastScheduled = m_pendingTime = m_healthAt = -1;
         m_mask = m_healthMask = m_sync = -1;
         m_rateEpoch = m_clock.elapsed();
@@ -288,6 +292,47 @@ void GlovePort::toggle()
 }
 
 #ifdef Q_OS_ANDROID
+void GlovePort::restoreCalibration()
+{
+    if (m_role != QStringLiteral("left") && m_role != QStringLiteral("right"))
+        return;
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("imuCalibration/v1/") + m_role);
+    const auto entries = settings.value(QStringLiteral("channels")).toList();
+    if (entries.size() != qsizetype(m_sensors.size()))
+        return;
+    for (size_t i = 0; i < m_sensors.size(); ++i) {
+        const auto entry = entries.at(i).toMap();
+        const auto neutral = entry.value(QStringLiteral("neutral")).value<QQuaternion>();
+        const auto bias = entry.value(QStringLiteral("bias")).value<QVector3D>();
+        if (!entry.value(QStringLiteral("calibrated")).toBool() || !qIsFinite(neutral.lengthSquared())
+            || neutral.lengthSquared() < 0.9f || neutral.lengthSquared() > 1.1f
+            || !qIsFinite(bias.lengthSquared()))
+            continue;
+        auto &sensor = m_sensors[i];
+        sensor.neutral = neutral.normalized();
+        sensor.bias = bias;
+        sensor.calibrated = true;
+        sensor.aligned = entry.value(QStringLiteral("aligned")).toBool();
+    }
+}
+
+void GlovePort::saveCalibration() const
+{
+    if (m_role != QStringLiteral("left") && m_role != QStringLiteral("right"))
+        return;
+    QVariantList entries;
+    for (const auto &sensor : m_sensors) {
+        entries.append(QVariantMap{{QStringLiteral("neutral"), QVariant::fromValue(sensor.neutral)},
+                                   {QStringLiteral("bias"), QVariant::fromValue(sensor.bias)},
+                                   {QStringLiteral("calibrated"), sensor.calibrated},
+                                   {QStringLiteral("aligned"), sensor.aligned}});
+    }
+    QSettings settings;
+    settings.setValue(QStringLiteral("imuCalibration/v1/") + m_role + QStringLiteral("/channels"), entries);
+    settings.sync();
+}
+
 void GlovePort::setWifiActive(bool active)
 {
     reset();
@@ -478,8 +523,20 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
         m_jitter += 0.08 * (variation - m_jitter);
     } else if (m_lastScheduled >= 0) {
         m_sensors = {};
+#ifdef Q_OS_ANDROID
+        restoreCalibration();
+#endif
         m_calibrationFrames = 0;
     }
+#ifdef Q_OS_ANDROID
+    if (m_lastReceipt >= 0 && !fresh()) {
+        for (auto &sensor : m_sensors) {
+            sensor.attitudeReady = false;
+            sensor.gravity = {};
+        }
+        m_calibrationFrames = 0;
+    }
+#endif
     m_lastScheduled = scheduled;
     m_lastReceipt = now;
     m_sequence = sequence;
@@ -515,7 +572,11 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
             if (gravityReliable)
                 samples.add(accel, gyro);
         }
-        if (sensor.calibrated && dt > 0) {
+        if (sensor.calibrated && !sensor.attitudeReady && gravityReliable) {
+            sensor.attitude = (QQuaternion::rotationTo(sensor.neutral.rotatedVector(accel.normalized()), up)
+                               * sensor.neutral).normalized();
+            sensor.attitudeReady = true;
+        } else if (sensor.attitudeReady && dt > 0) {
             const auto angularVelocity = gyro - sensor.bias;
             const auto speed = angularVelocity.length();
             if (speed > 0.001f)
@@ -565,6 +626,7 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
                 sensor.attitude = (QQuaternion::fromAxisAndAngle(1, 0, 0, tilt)
                                    * sensor.neutral).normalized();
                 sensor.aligned = true;
+                sensor.attitudeReady = true;
                 sensor.gravity = samples.accelerationMean.normalized();
                 continue;
             }
@@ -580,10 +642,15 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
                 : QQuaternion::rotationTo(measuredUp, up);
             sensor.attitude = sensor.neutral;
             sensor.calibrated = true;
+            sensor.attitudeReady = true;
             sensor.gravity = measuredUp;
             if (sensor.bias.length() > 10)
                 largeBias.append(QStringLiteral("IMU%1").arg(i));
         }
+#ifdef Q_OS_ANDROID
+        if (rejected.size() < qsizetype(m_sensors.size()))
+            saveCalibration();
+#endif
         if (m_axisCalibration) {
             if (!rejected.isEmpty())
                 m_error = tr("本次未更新：%1。手背抬起 %2°，请让手指跟随手掌一起抬起。")
