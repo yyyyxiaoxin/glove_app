@@ -11,7 +11,7 @@ Page {
     signal back()
     property int selectedChannel: 0
     property int metric: 0
-    property bool magneticExpanded: false
+    readonly property bool magneticExpanded: selectedChannel === 10
     property real magneticReveal: magneticExpanded ? 1 : 0
     readonly property int channelCount: 11
     readonly property color ink: "#18342d"
@@ -45,14 +45,6 @@ Page {
         selectedChannel = Math.max(0, Math.min(channelCount - 1, index))
     }
 
-    Binding {
-        target: page
-        property: "magneticExpanded"
-        value: page.selectedChannel === 10
-        // Keep the track under the finger until it is released.
-        when: !scrubber.pressed
-        restoreMode: Binding.RestoreNone
-    }
     Behavior on magneticReveal {
         NumberAnimation {
             duration: page.magneticExpanded ? 300 : 220
@@ -414,17 +406,22 @@ Page {
 
                         MouseArea {
                             id: scrubber
+                            property real trackStart: 0
                             x: plot.halfWidth
                             width: plot.axisWidth
                             height: plot.height
                             preventStealing: true
                             onPressed: mouse => {
                                 plot.forceActiveFocus(Qt.MouseFocusReason)
+                                // Use the original track position for this gesture while the readout animates.
+                                trackStart = mapToItem(page, 0, 0).y
                                 page.selectChannel(Math.floor(mouse.y / plot.rowHeight))
                             }
                             onPositionChanged: mouse => {
-                                if (pressed)
-                                    page.selectChannel(Math.floor(mouse.y / plot.rowHeight))
+                                if (pressed) {
+                                    const y = mapToItem(page, mouse.x, mouse.y).y - trackStart
+                                    page.selectChannel(Math.floor(y / plot.rowHeight))
+                                }
                             }
                         }
                     }

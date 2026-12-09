@@ -40,6 +40,7 @@ public:
     Q_INVOKABLE void controlCapture(bool start);
     Q_INVOKABLE void saveButtonMapping(int gpio4, int gpio5, int gpio6);
     Q_INVOKABLE void checkUpdate(bool automatic = false);
+    Q_INVOKABLE void cardDragFeedback() const;
 
 signals:
     void changed();

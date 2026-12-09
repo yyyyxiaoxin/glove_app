@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 
 Rectangle {
     id: splash
@@ -59,6 +60,19 @@ Rectangle {
         fillMode: Image.PreserveAspectFit
         source: "android/res/mipmap-xxxhdpi/ic_launcher.png"
         opacity: 0
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: logoMask
+        }
+    }
+    Rectangle {
+        id: logoMask
+        width: logo.width
+        height: logo.height
+        radius: 13
+        visible: false
+        layer.enabled: true
     }
 
     SequentialAnimation {

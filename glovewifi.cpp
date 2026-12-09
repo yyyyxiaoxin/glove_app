@@ -105,6 +105,14 @@ QString GloveWifi::appVersion() const
     return QStringLiteral(GLOVE_ANDROID_VERSION);
 }
 
+void GloveWifi::cardDragFeedback() const
+{
+    const auto context = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>("org/example/handpose/GloveActivity",
+                                      "cardDragFeedback", "(Landroid/content/Context;)V",
+                                      context.object());
+}
+
 void GloveWifi::checkUpdate(bool automatic)
 {
     if (m_checkingUpdate)

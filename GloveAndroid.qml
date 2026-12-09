@@ -36,6 +36,7 @@ ApplicationWindow {
         category: "AndroidPreview"
         property real hue: 0.45
         property int modelMode: 0
+        property string deviceCardOrder: "0,1,2"
     }
     GlovePort { id: leftReceiver; role: "left" }
     GlovePort { id: rightReceiver; role: "right" }
@@ -182,6 +183,11 @@ ApplicationWindow {
                 wifi: receiver
                 tint: window.tint
                 modelMode: appPreferences.modelMode
+                cardOrder: appPreferences.deviceCardOrder
+                onCardOrderCommitted: order => {
+                    appPreferences.deviceCardOrder = order
+                    appPreferences.sync()
+                }
                 expandedTile: featurePopup.originTile
                 onOpenFeature: (tile, index, title, status) => featurePopup.present(tile, index, title, status)
                 onOpenImuDetails: if (pages.depth === 1 && !pages.busy) pages.pushItem(imuScreen)
