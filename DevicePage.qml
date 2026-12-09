@@ -40,28 +40,23 @@ ColumnLayout {
         spacing: 14
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
-            Repeater {
-                model: [qsTr("左手"), qsTr("右手")]
-                delegate: ColumnLayout {
-                    id: gloveRow
-                    required property int index
-                    required property string modelData
-                    readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    spacing: 4
+            spacing: 8
+            ColumnLayout {
+                Layout.preferredWidth: 116
+                Layout.maximumWidth: 116
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 12
 
-                    Image {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 112
-                        source: gloveRow.index === 0 ? "assets/device/glove-left.png" : "assets/device/glove-right.png"
-                        fillMode: Image.PreserveAspectFit
-                    }
-
-                    ColumnLayout {
+                Repeater {
+                    model: [qsTr("左手"), qsTr("右手")]
+                    delegate: ColumnLayout {
+                        id: gloveRow
+                        required property int index
+                        required property string modelData
+                        readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
                         Layout.fillWidth: true
                         spacing: 5
+
                         Label {
                             text: gloveRow.modelData
                             font.pixelSize: 18
@@ -105,6 +100,17 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+
+            Image {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 200
+                Layout.preferredHeight: 177
+                Layout.alignment: Qt.AlignVCenter
+                source: "assets/device/glove-pair.png"
+                fillMode: Image.PreserveAspectFit
+                smooth: true
             }
         }
         Item {
