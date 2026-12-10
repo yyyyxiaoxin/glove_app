@@ -15,8 +15,7 @@ Popup {
     property real detailsOpacity: 0
     readonly property bool transitioning: opening.running || closing.running
     readonly property real targetWidth: Math.min(width - 32, 430)
-    readonly property real targetHeight: Math.min(height - 56,
-                                                  Math.max(250, panelBody.implicitHeight + 24))
+    readonly property real targetHeight: Math.min(Math.max(0, height - 56), feature === 0 ? 290 : 375)
 
     parent: Overlay.overlay
     width: parent ? parent.width : 0

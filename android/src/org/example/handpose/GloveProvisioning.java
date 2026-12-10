@@ -64,6 +64,8 @@ public final class GloveProvisioning {
     private volatile String networks = "[]";
     private volatile String releaseResult = "";
     private boolean scanNetworks;
+    private int wifiScanRetries;
+    private String requestedSsid;
     private String ssidToRemember;
     private String passwordToRemember;
     private boolean configured;
@@ -194,6 +196,8 @@ public final class GloveProvisioning {
     private void begin(String name, String ssid, String password, boolean remember) {
         cleanup();
         scanNetworks = ssid.isEmpty();
+        wifiScanRetries = 0;
+        requestedSsid = ssid;
         if (scanNetworks)
             networks = "[]";
         if (remember) {
@@ -314,7 +318,8 @@ public final class GloveProvisioning {
                                                               BlufiStatusResponse response) {
                     if (current != client || !configured)
                         return;
-                    if (status == STATUS_SUCCESS && response != null && response.isStaConnectWifi()) {
+                    if (status == STATUS_SUCCESS && response != null && response.isStaConnectWifi()
+                            && requestedSsid.equals(response.getStaSSID())) {
                         boolean saved = ssidToRemember == null || savePassword(ssidToRemember, passwordToRemember);
                         finish(saved ? "success" : "success-save-error");
                         return;
@@ -323,8 +328,20 @@ public final class GloveProvisioning {
                     handler.postDelayed(poll, 1800);
                 }
                 @Override public void onError(BlufiClient current, int code) {
-                    if (current == client)
+                    if (current != client)
+                        return;
+                    if (scanNetworks && code == CODE_WIFI_SCAN_FAIL) {
+                        if (wifiScanRetries++ < 2) {
+                            handler.postDelayed(() -> {
+                                if (current == client)
+                                    current.requestDeviceWifiScan();
+                            }, 1500);
+                        } else {
+                            finish("wifi-scan-failed");
+                        }
+                    } else {
                         finish("blufi:" + code);
+                    }
                 }
             });
             client.connect();

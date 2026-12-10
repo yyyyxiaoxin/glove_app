@@ -342,7 +342,7 @@ void GlovePort::setWifiActive(bool active)
 }
 
 void GlovePort::ingestWifiFrame(const std::array<int, 69> &raw, qint64 scheduled,
-                               quint32 sequence, int valid, bool mag, const QByteArray &session)
+                               quint32 sequence, int valid, bool mag, bool synced, const QByteArray &session)
 {
     if (!m_wifiActive)
         return;
@@ -354,6 +354,7 @@ void GlovePort::ingestWifiFrame(const std::array<int, 69> &raw, qint64 scheduled
         return;
     m_pendingRaw = raw;
     applyFrame(scheduled, sequence, valid, mag, 0);
+    m_sync = synced ? 1 : 0;
 }
 #endif
 

@@ -50,21 +50,13 @@ signals:
     void updateAvailable();
 
 private:
-    struct Frame {
-        std::array<int, 69> raw;
-        QByteArray session;
-        quint32 sequence;
-        int valid;
-        bool mag;
-    };
-
     void read();
     void readCloud(const QByteArray &payload, const QString &address);
     void sendButtonCommand(const QByteArray &command);
     void setHand(int index, GlovePort *hand);
     QUdpSocket m_socket;
     std::array<QPointer<GlovePort>, 2> m_hands;
-    std::array<QMap<qint64, Frame>, 2> m_pending;
+    std::array<QMap<qint64, bool>, 2> m_pending;
     std::array<QByteArray, 2> m_sessions;
     std::array<QList<QByteArray>, 2> m_previousSessions;
     std::array<qint64, 2> m_lastSeen{{-1, -1}};

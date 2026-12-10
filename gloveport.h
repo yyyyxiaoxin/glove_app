@@ -40,7 +40,7 @@ public:
 #ifdef Q_OS_ANDROID
     void setWifiActive(bool active);
     void ingestWifiFrame(const std::array<int, 69> &raw, qint64 scheduled, quint32 sequence,
-                         int valid, bool mag, const QByteArray &session);
+                         int valid, bool mag, bool synced, const QByteArray &session);
 #endif
 
 signals:

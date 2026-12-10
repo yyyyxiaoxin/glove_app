@@ -326,11 +326,13 @@ void GloveWifi::read()
         if (device != (hand == 0 ? "glove-left-test-001" : "glove-right-test-001"))
             continue;
         const auto *wire = data.constData() + offset;
+        const auto sourceTime = qFromLittleEndian<qint64>(wire + 4);
         const auto slot = qFromLittleEndian<qint64>(wire + 20);
         const auto flags = qFromLittleEndian<quint16>(wire + 28);
         const auto mask = qFromLittleEndian<quint16>(wire + 30);
         const auto mag = qFromLittleEndian<quint16>(wire + 32);
-        if (slot < 0 || slot % framePeriodMicros || flags != 1 || (mask & ~0x7ff) || (mag & ~0x400)
+        if (sourceTime < 0 || flags > 1 || (flags == 1 && (slot < 0 || slot % framePeriodMicros))
+            || (mask & ~0x7ff) || (mag & ~0x400)
             || qFromLittleEndian<quint16>(wire + 34)) {
             continue;
         }
@@ -347,34 +349,29 @@ void GloveWifi::read()
                     // The left glove owns the clock. The right can keep its boot ID across this restart.
                     m_pending[1].clear();
                     m_lastSlot = m_lastPair = -1;
-                    for (auto &port : m_hands) {
-                        if (port)
-                            port->setWifiActive(true);
-                    }
                 }
             }
             m_sessions[hand] = session;
         }
         m_lastSeen[hand] = m_clock.elapsed();
         m_addresses[hand] = datagram.senderAddress().toString();
+        std::array<int, 69> raw;
+        for (size_t i = 0; i < raw.size(); ++i)
+            raw[i] = qFromLittleEndian<qint16>(wire + 36 + 2 * i);
+        if (m_hands[hand])
+            m_hands[hand]->ingestWifiFrame(raw, sourceTime, qFromLittleEndian<quint32>(wire),
+                                           mask, mag != 0, flags == 1, session);
+        if (flags != 1) {
+            m_pending[hand].clear();
+            continue;
+        }
         if (slot <= m_lastSlot)
             continue;
 
-        Frame frame;
-        frame.session = session;
-        frame.sequence = qFromLittleEndian<quint32>(wire);
-        frame.valid = mask;
-        frame.mag = mag != 0;
-        for (int i = 0; i < 69; ++i)
-            frame.raw[i] = qFromLittleEndian<qint16>(wire + 36 + 2 * i);
-        m_pending[hand].insert(slot, std::move(frame));
+        m_pending[hand].insert(slot, true);
         if (m_pending[1 - hand].contains(slot)) {
             for (int i = 0; i < 2; ++i) {
-                const auto sample = m_pending[i].take(slot);
-                if (m_hands[i])
-                    m_hands[i]->ingestWifiFrame(sample.raw, slot, sample.sequence,
-                                               sample.valid, sample.mag, sample.session);
-                while (!m_pending[i].isEmpty() && m_pending[i].firstKey() < slot)
+                while (!m_pending[i].isEmpty() && m_pending[i].firstKey() <= slot)
                     m_pending[i].erase(m_pending[i].begin());
             }
             m_lastSlot = slot;

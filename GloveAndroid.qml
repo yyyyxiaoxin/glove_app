@@ -124,7 +124,7 @@ ApplicationWindow {
                     implicitWidth: 46
                     implicitHeight: 46
                     text: qsTr("更多功能")
-                    onClicked: mainMenu.open()
+                    onClicked: mainMenu.visible ? mainMenu.close() : mainMenu.open()
                     background: Rectangle {
                         radius: 14
                         color: menuButton.down || mainMenu.visible ? "#dce0e3" : "transparent"
@@ -171,7 +171,11 @@ ApplicationWindow {
                                 radius: 10
                                 color: calibrationEntry.highlighted || calibrationEntry.down ? "#eff1f3" : "transparent"
                             }
-                            onTriggered: if (pages.depth === 1 && !pages.busy) pages.pushItem(calibrationScreen)
+                            onTriggered: {
+                                mainMenu.close()
+                                if (pages.depth === 1 && !pages.busy)
+                                    Qt.callLater(() => pages.pushItem(calibrationScreen))
+                            }
                         }
                     }
                 }

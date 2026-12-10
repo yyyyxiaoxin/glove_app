@@ -118,7 +118,9 @@ void GloveProvisioning::refresh()
             return a.toMap().value(QStringLiteral("rssi")).toInt() > b.toMap().value(QStringLiteral("rssi")).toInt();
         });
         update(m_networks.isEmpty() ? tr("未发现 Wi-Fi，可手动输入") : tr("请选择 Wi-Fi"), false);
-    } else if (state == QStringLiteral("success"))
+    } else if (state == QStringLiteral("wifi-scan-failed"))
+        update(tr("手套扫描 Wi-Fi 失败，可点「手动输入」连接新手机的 2.4 GHz 热点"), false);
+    else if (state == QStringLiteral("success"))
         update(tr("配网成功，手套已获得 IP"), false);
     else if (state == QStringLiteral("success-save-error"))
         update(tr("配网成功，密码保存失败"), false);
