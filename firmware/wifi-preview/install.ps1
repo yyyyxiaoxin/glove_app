@@ -63,6 +63,15 @@ if (!$config.Contains('"wifi_preview.c"')) {
 foreach ($name in 'wifi_preview.c', 'wifi_preview.h', 'button_controls.inc') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $main $name) -Force
 }
+$scanPatch = Join-Path $PSScriptRoot 'blufi-scan-reconnect.patch'
+& git -C $root apply --check $scanPatch 2>$null
+if ($LASTEXITCODE -eq 0) {
+    & git -C $root apply $scanPatch
+    if ($LASTEXITCODE -ne 0) { throw 'Could not apply the BluFi scan patch.' }
+} else {
+    & git -C $root apply --reverse --check $scanPatch 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'The BluFi scan patch does not match main/glove_wifi.c.' }
+}
 $utf8 = [Text.UTF8Encoding]::new($false)
 [IO.File]::WriteAllText($source, $code, $utf8)
 [IO.File]::WriteAllText($cmake, $config, $utf8)

@@ -76,7 +76,7 @@ elseif(ANDROID)
         MobileNavButton.qml MobileSegments.qml ImuDetails.qml DetailHeader.qml DeviceCalibration.qml
         DeviceFeatureIcon.qml DeviceFeaturePopup.qml GloveSplash.qml)
     list(APPEND glove_sources glovewifi.cpp glovewifi.h gloveprovisioning.cpp gloveprovisioning.h)
-    list(APPEND glove_meshes assets/device/glove-pair.png)
+    list(APPEND glove_meshes assets/device/glove-pair.png assets/device/glass-controller.png)
     list(APPEND glove_meshes android/res/mipmap-xxxhdpi/ic_launcher.png)
     target_link_libraries(appfirst_try PRIVATE Qt6::Network)
 endif()

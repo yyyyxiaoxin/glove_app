@@ -317,6 +317,7 @@ ApplicationWindow {
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             DevicePage {
                 id: deviceContent
+                provision: provisioning
                 x: Math.round((scroll.availableWidth - width) / 2); y: 12
                 width: Math.min(760, scroll.availableWidth - 28)
                 height: implicitHeight
@@ -331,7 +332,10 @@ ApplicationWindow {
                     appPreferences.sync()
                 }
                 expandedTile: featurePopup.originTile
-                onOpenFeature: (tile, index, title, status) => featurePopup.present(tile, index, title, status)
+                onOpenFeature: (tile, index, title, status) => {
+                    featurePopup.glass = glass
+                    featurePopup.present(tile, index, title, status)
+                }
                 onOpenImuDetails: if (pages.depth === 1 && !pages.busy) pages.pushItem(imuScreen)
                 onSectionChanged: {
                     const flick = scroll.contentItem as Flickable

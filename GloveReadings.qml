@@ -45,7 +45,7 @@ GloveCard {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             color: table.accent
-            text: qsTr("加速度（m/s²）")
+            text: qsTr("加速度（m/s^2）")
             font.bold: true
         }
         Label {

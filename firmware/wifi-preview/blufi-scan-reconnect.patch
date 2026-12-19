@@ -1,0 +1,153 @@
+diff --git a/main/glove_wifi.c b/main/glove_wifi.c
+index 11b7da7..1f6e1f6 100644
+--- a/main/glove_wifi.c
++++ b/main/glove_wifi.c
+@@ -25,6 +25,8 @@
+ #define WIFI_CONNECT_TIMEOUT_US 25000000
+ #define WIFI_DISCONNECT_TIMEOUT_US 1000000
+ #define WIFI_SCAN_LIMIT 24
++#define WIFI_SCAN_RETRY_US 250000
++#define WIFI_SCAN_RETRIES 4
+ 
+ typedef struct {
+     uint8_t ssid[32];
+@@ -48,6 +50,8 @@ static wifi_credentials_t s_saved, s_pending, s_trial;
+ static atomic_bool s_got_ip;
+ static bool s_ble_connected, s_pending_valid, s_testing;
+ static bool s_switching, s_joining, s_associated, s_auto_connect;
++static bool s_scan_requested, s_scan_running;
++static unsigned s_scan_retries;
+ static uint8_t s_disconnect_reason;
+ 
+ bool glove_wifi_has_ip(void)
+@@ -113,6 +117,32 @@ static void schedule_wifi(uint64_t delay_us)
+     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_once(s_timer, delay_us));
+ }
+ 
++static void resume_saved_wifi(void)
++{
++    if (s_auto_connect && s_saved.ssid[0] && !glove_wifi_has_ip()
++        && !s_ble_connected && !s_joining && !s_switching && !s_scan_running) {
++        schedule_wifi(WIFI_RETRY_US);
++    }
++}
++
++static void start_requested_scan(void)
++{
++    if (!s_scan_requested || s_scan_running || s_joining || s_switching)
++        return;
++    const esp_err_t err = esp_wifi_scan_start(NULL, false);
++    if (err == ESP_OK) {
++        s_scan_running = true;
++        ESP_LOGI(TAG, "BLUFI_WIFI_SCAN_STARTED role=%s", GLOVE_HAND_NAME);
++    } else if (err == ESP_ERR_WIFI_STATE && s_scan_retries < WIFI_SCAN_RETRIES) {
++        ++s_scan_retries;
++        schedule_wifi(WIFI_SCAN_RETRY_US);
++    } else {
++        s_scan_requested = false;
++        ESP_LOGW(TAG, "BluFi Wi-Fi scan start failed: %s", esp_err_to_name(err));
++        esp_blufi_send_error_info(ESP_BLUFI_WIFI_SCAN_FAIL);
++    }
++}
++
+ static void connection_failed(void)
+ {
+     s_switching = false;
+@@ -129,7 +159,10 @@ static void connection_failed(void)
+             ESP_LOGI(TAG, "Restoring previously saved Wi-Fi");
+         }
+     }
+-    if (s_auto_connect && s_saved.ssid[0]) schedule_wifi(WIFI_RETRY_US);
++    if (s_scan_requested && !s_scan_running)
++        schedule_wifi(WIFI_SCAN_RETRY_US);
++    else
++        resume_saved_wifi();
+ }
+ 
+ static void connect_wifi(const wifi_credentials_t *credentials)
+@@ -173,7 +206,10 @@ static void wifi_timer(void *arg)
+         } else if (s_joining) {
+             esp_wifi_disconnect();
+             connection_failed();
+-        } else if (s_auto_connect && s_saved.ssid[0] && !glove_wifi_has_ip()) {
++        } else if (s_scan_requested) {
++            start_requested_scan();
++        } else if (s_auto_connect && s_saved.ssid[0] && !glove_wifi_has_ip()
++                   && !s_ble_connected && !s_scan_running) {
+             connect_wifi(&s_saved);
+         }
+     }
+@@ -221,7 +257,14 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+             connection_failed();
+         }
+     } else if (base == WIFI_EVENT && id == WIFI_EVENT_SCAN_DONE) {
+-        send_scan_results(data);
++        s_scan_running = false;
++        if (s_scan_requested) {
++            s_scan_requested = false;
++            send_scan_results(data);
++        } else {
++            esp_wifi_clear_ap_list();
++        }
++        resume_saved_wifi();
+     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP && s_associated) {
+         const ip_event_got_ip_t *event = data;
+         atomic_store(&s_got_ip, true);
+@@ -240,6 +283,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+             s_testing = false;
+             mbedtls_platform_zeroize(&s_trial, sizeof(s_trial));
+         }
++        start_requested_scan();
+     } else if (base == IP_EVENT && id == IP_EVENT_STA_LOST_IP && !s_associated) {
+         atomic_store(&s_got_ip, false);
+     }
+@@ -276,6 +320,8 @@ static void blufi_event(esp_blufi_cb_event_t event, esp_blufi_cb_param_t *param)
+         break;
+     case ESP_BLUFI_EVENT_BLE_CONNECT:
+         s_ble_connected = true;
++        if (!s_joining && !s_switching)
++            cancel_wifi_timer();
+         reset_pending();
+         esp_blufi_adv_stop();
+         if (blufi_security_init() != ESP_OK) esp_blufi_disconnect();
+@@ -283,9 +329,13 @@ static void blufi_event(esp_blufi_cb_event_t event, esp_blufi_cb_param_t *param)
+         break;
+     case ESP_BLUFI_EVENT_BLE_DISCONNECT:
+         s_ble_connected = false;
++        s_scan_requested = false;
++        if (!s_joining && !s_switching)
++            cancel_wifi_timer();
+         reset_pending();
+         blufi_security_deinit();
+         esp_blufi_adv_start();
++        resume_saved_wifi();
+         break;
+     case ESP_BLUFI_EVENT_SET_WIFI_OPMODE:
+         reset_pending();
+@@ -307,6 +357,11 @@ static void blufi_event(esp_blufi_cb_event_t event, esp_blufi_cb_param_t *param)
+             ESP_LOGW(TAG, "BluFi connection request has no valid station settings");
+             esp_blufi_send_error_info(ESP_BLUFI_DATA_FORMAT_ERROR);
+         } else {
++            s_scan_requested = false;
++            if (s_scan_running) {
++                esp_wifi_scan_stop();
++                s_scan_running = false;
++            }
+             bool disconnect_first = s_switching || s_joining || s_associated || glove_wifi_has_ip();
+             cancel_wifi_timer();
+             atomic_store(&s_got_ip, false);
+@@ -332,8 +387,12 @@ static void blufi_event(esp_blufi_cb_event_t event, esp_blufi_cb_param_t *param)
+         connection_failed();
+         break;
+     case ESP_BLUFI_EVENT_GET_WIFI_LIST:
+-        if (esp_wifi_scan_start(NULL, false) != ESP_OK) {
+-            esp_blufi_send_error_info(ESP_BLUFI_WIFI_SCAN_FAIL);
++        if (!s_scan_requested) {
++            s_scan_requested = true;
++            s_scan_retries = 0;
++            if (s_joining || s_switching)
++                ESP_LOGI(TAG, "BLUFI_WIFI_SCAN_DEFERRED role=%s", GLOVE_HAND_NAME);
++            start_requested_scan();
+         }
+         break;
+     case ESP_BLUFI_EVENT_GET_WIFI_STATUS:

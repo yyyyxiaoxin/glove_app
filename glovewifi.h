@@ -12,6 +12,7 @@ class GloveWifi : public QObject
     QML_ELEMENT
     Q_PROPERTY(GlovePort *left READ left WRITE setLeft NOTIFY changed)
     Q_PROPERTY(GlovePort *right READ right WRITE setRight NOTIFY changed)
+    Q_PROPERTY(QVariantMap glassState MEMBER m_glass NOTIFY glassChanged)
     Q_PROPERTY(bool listening READ listening NOTIFY changed)
     Q_PROPERTY(QVariantMap status READ status NOTIFY changed)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
@@ -33,6 +34,9 @@ public:
     bool listening() const { return m_socket.state() == QAbstractSocket::BoundState; }
     QVariantMap status() const;
     Q_INVOKABLE void toggle();
+    Q_INVOKABLE void watchGlass(bool active);
+    Q_INVOKABLE void pairGlass();
+    Q_INVOKABLE void mapGlass(int action);
     Q_INVOKABLE void setListening(bool enabled);
     QString appVersion() const;
     QVariantMap cloud() const;
@@ -45,6 +49,7 @@ public:
 
 signals:
     void changed();
+    void glassChanged();
     void historyChanged();
     void linkHistoryChanged();
     void updateAvailable();
@@ -54,6 +59,13 @@ private:
     void readCloud(const QByteArray &payload, const QString &address);
     void sendButtonCommand(const QByteArray &command);
     void setHand(int index, GlovePort *hand);
+    QUdpSocket m_glassSocket;
+    QTimer m_glassTimer;
+    QVariantMap m_glass;
+    QHostAddress m_glassAddress;
+    QByteArray m_glassId;
+    qint64 m_glassSeen = -1, m_pairUntil = -1;
+    void pollGlass(char op = '?');
     QUdpSocket m_socket;
     std::array<QPointer<GlovePort>, 2> m_hands;
     std::array<QMap<qint64, bool>, 2> m_pending;

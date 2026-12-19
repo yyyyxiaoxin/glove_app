@@ -8,6 +8,7 @@ Popup {
     required property GloveWifi wifi
     required property GloveProvisioning provision
     property Item originTile: null
+    property bool glass: false
     property int feature: 0
     property string tileTitle: ""
     property string tileStatus: ""
@@ -128,11 +129,34 @@ Popup {
                         Layout.fillWidth: true
                         visible: popup.feature === 0
                         provision: popup.provision
+                        glass: popup.glass
                         color: "#66ffffff"
+                    }
+                    GloveCard {
+                        Layout.fillWidth: true
+                        visible: popup.feature === 1 && popup.glass
+                        title: qsTr("IO7 · 短按功能")
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: popup.wifi.glassState.online ? qsTr("长按 0.8 秒切换主页和姿态页。选中项以眼镜回传为准。") : qsTr("请先在眼镜状态卡片绑定并连接设备")
+                        }
+                        Repeater {
+                            model: [qsTr("开始 / 停止转写"), qsTr("切换主页和姿态页"), qsTr("返回主页"), qsTr("关闭短按")]
+                            delegate: MobileButton {
+                                required property string modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                enabled: !!popup.wifi.glassState.online
+                                text: modelData
+                                primary: popup.wifi.glassState.key === index
+                                onClicked: popup.wifi.mapGlass(index)
+                            }
+                        }
                     }
                     ButtonControlPanel {
                         Layout.fillWidth: true
-                        visible: popup.feature === 1
+                        visible: popup.feature === 1 && !popup.glass
                         wifi: popup.wifi
                         color: "#66ffffff"
                     }

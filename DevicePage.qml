@@ -8,6 +8,18 @@ ColumnLayout {
     required property GlovePort leftGlove
     required property GlovePort rightGlove
     required property GloveWifi wifi
+    required property GloveProvisioning provision
+    property bool glass: false
+    readonly property var board: wifi.glassState
+    readonly property bool live: !!board.online
+    readonly property bool watching: visible && glass && Qt.application.state === Qt.ApplicationActive
+    onWatchingChanged: if (wifi) wifi.watchGlass(watching)
+    Component.onDestruction: if (glass && wifi) wifi.watchGlass(false)
+    function axes(offset) {
+        const a = board.imu
+        if (!live || !a || a.length !== 6) return "—"
+        return ["X", "Y", "Z"].map((s,i) => s+" "+Number(a[i+offset]).toFixed(2)).join("    ")
+    }
     required property color tint
     required property string cardOrder
     required property int modelMode
@@ -16,7 +28,7 @@ ColumnLayout {
     property real sectionDragStart: 0
     property bool sectionDragging: false
     property int viewMode: modelMode
-    readonly property bool manipulating: cards.draggedCard !== null || !!preview.item?.manipulating
+    readonly property bool manipulating: deviceSwipe.active || cards.draggedCard !== null || !!preview.item?.manipulating
     readonly property bool blocksPageSwipe: manipulating || sectionDragging
         || sectionMode.interacting || !!preview.item?.scrubbing
     property Item expandedTile: null
@@ -82,7 +94,7 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        text: "Sign Language Translation Glove 1"
+        text: page.glass ? "glass_controller 1" : "Sign Language Translation Glove 1"
         wrapMode: Text.Wrap
         font.pixelSize: 22
         font.bold: true
@@ -102,10 +114,11 @@ ColumnLayout {
 
             RowLayout {
                 id: deviceOverview
+                y: -overviewViewport.slide * height
                 x: -page.sectionProgress * overviewViewport.width
                 width: overviewViewport.width
                 height: implicitHeight
-                visible: page.sectionProgress < 1
+                visible: page.sectionProgress < 1 && overviewViewport.slide < 1
                 spacing: 8
                 ColumnLayout {
                     Layout.preferredWidth: 116
@@ -177,6 +190,77 @@ ColumnLayout {
                     source: "assets/device/glove-pair.png"
                     fillMode: Image.PreserveAspectFit
                     smooth: true
+                }
+            }
+            property real slide: page.glass ? 1 : 0
+            Behavior on slide { NumberAnimation { duration: 210; easing.type: Easing.OutCubic } }
+            RowLayout {
+                x: deviceOverview.x
+                y: (1 - overviewViewport.slide) * height
+                visible: page.sectionProgress < 1 && overviewViewport.slide > 0
+                width: deviceOverview.width
+                height: deviceOverview.height
+                spacing: 8
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 130
+                    spacing: 8
+                    Label {
+                        text: page.live ? qsTr("已连接") : page.board.locked ? qsTr("待绑定") : qsTr("等待连接")
+                        color: page.live ? "#137558" : "#586961"
+                        font.pixelSize: 16
+                    }
+                    Label {
+                        text: page.live && page.board.battery >= 0 ? page.board.battery + "%" : "—"
+                        font.pixelSize: 30
+                        font.bold: true
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: page.live ? (page.board.mv ? (page.board.mv/1000).toFixed(3) + " V" : qsTr("未读到电压"))
+                            + (page.board.battery < 0 ? qsTr(" · 待核对") : qsTr(" · 估算电量"))
+                            : page.provision.glassStatus
+                        color: "#586961"
+                        font.pixelSize: 12
+                    }
+                }
+                Image {
+                    Layout.preferredWidth: Math.min(155, overviewViewport.width * 0.4)
+                    Layout.preferredHeight: 163
+                    source: "assets/device/glass-controller.png"
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
+                }
+            }
+            DragHandler {
+                id: deviceSwipe
+                enabled: page.section === 0 && !page.sectionDragging && !page.provision.busy
+                target: null
+                xAxis.enabled: false
+                property bool swapped: false
+                onActiveChanged: if (!active) swapped = false
+                onActiveTranslationChanged: {
+                    if (active && !swapped && Math.abs(activeTranslation.y) > 34) {
+                        swapped = true
+                        page.glass = !page.glass
+                    }
+                }
+            }
+            Column {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: page.sectionProgress === 0
+                spacing: 5
+                Repeater {
+                    model: 2
+                    Rectangle {
+                        required property int index
+                        width: 5
+                        height: 5
+                        radius: 3
+                        color: page.glass === (index === 1) ? page.tint : "#cbd8d3"
+                    }
                 }
             }
             Loader {
@@ -279,7 +363,8 @@ ColumnLayout {
                     required property int index
                     required property string modelData
                     readonly property string statusText: index === 0
-                        ? qsTr("通过蓝牙连接 Wi-Fi")
+                        ? (page.glass ? qsTr("眼镜 · 上电 3 分钟内配网") : qsTr("通过蓝牙连接 Wi-Fi"))
+                        : page.glass ? (page.live ? ["短按转写", "短按切页", "短按回主页", "短按已关闭"][page.board.key] : qsTr("IO7 · 等待连接"))
                         : page.wifi.cloud.fresh && page.wifi.cloud.buttons !== undefined
                             ? qsTr("已收到按键状态") : qsTr("等待左手上报")
                     text: modelData
@@ -309,8 +394,54 @@ ColumnLayout {
                 }
             }
         }
+        GloveCard {
+            visible: page.glass
+            Layout.fillWidth: true
+            title: qsTr("眼镜状态")
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: page.live ? (page.board.imuPage ? qsTr("姿态页") : qsTr("主页"))
+                      + (page.board.recording ? qsTr("  ·  正在转写") : qsTr("  ·  未录音"))
+                      : page.board.locked ? (page.board.pairing ? qsTr("请在 15 秒内长按 IO7 三秒确认") : qsTr("首次查看需在眼镜上确认绑定"))
+                      : qsTr("等待眼镜上线，请确认两台设备已接入同一局域网")
+                color: "#147358"
+                font.weight: Font.Medium
+            }
+            MobileButton {
+                visible: !!page.board.locked
+                enabled: !page.board.pairing
+                text: qsTr("绑定此手机")
+                onClicked: page.wifi.pairGlass()
+            }
+            Label { text: qsTr("最近转写"); color: "#586961"; font.pixelSize: 13 }
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                text: page.live ? (page.board.text || qsTr("暂无转写")) : "—"
+                font.pixelSize: 16
+            }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e5ece9" }
+            Label {
+                text: page.live && !page.board.imu ? qsTr("IMU 未检测到") : qsTr("IMU")
+                font.weight: Font.DemiBold
+            }
+            Repeater {
+                model: [qsTr("加速度 · m/s^2"), qsTr("角速度 · °/s")]
+                delegate: ColumnLayout {
+                    id: sensorRow
+                    required property string modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Label { text: sensorRow.modelData; color: sensorRow.index ? "#7250a4" : "#137558"; font.pixelSize: 13 }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.axes(sensorRow.index*3) }
+                }
+            }
+        }
         DeviceCard {
             id: dataTile
+            visible: !page.glass
             text: qsTr("双手数据")
             Layout.fillWidth: true
             implicitHeight: 208

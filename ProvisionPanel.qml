@@ -6,7 +6,9 @@ import QtQuick.Layouts
 GloveCard {
     id: panel
     required property GloveProvisioning provision
+    property bool glass: false
     property string hand: "left"
+    onGlassChanged: hand = glass ? "glass" : "left"
     title: qsTr("蓝牙配网")
     function selectNetwork(name) {
         ssid.text = name
@@ -19,12 +21,13 @@ GloveCard {
         Layout.fillWidth: true
         MobileButton {
             Layout.fillWidth: true
-            text: qsTr("左手扫描")
+            text: panel.glass ? qsTr("眼镜扫描 Wi-Fi") : qsTr("左手扫描")
             enabled: !panel.provision.busy
-            onClicked: { panel.hand = "left"; panel.provision.scan(panel.hand) }
+            onClicked: { panel.hand = panel.glass ? "glass" : "left"; panel.provision.scan(panel.hand) }
         }
         MobileButton {
             Layout.fillWidth: true
+            visible: !panel.glass
             text: qsTr("右手扫描")
             enabled: !panel.provision.busy
             onClicked: { panel.hand = "right"; panel.provision.scan(panel.hand) }
@@ -33,12 +36,12 @@ GloveCard {
     Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: qsTr("左手 · %1\n右手 · %2").arg(panel.provision.leftStatus).arg(panel.provision.rightStatus)
-              + (panel.provision.message && panel.provision.message !== panel.provision.leftStatus
+        text: panel.glass ? qsTr("眼镜 · %1").arg(panel.provision.glassStatus) : qsTr("左手 · %1\n右手 · %2").arg(panel.provision.leftStatus).arg(panel.provision.rightStatus)
+              + (!panel.provision.glassTarget && panel.provision.message && panel.provision.message !== panel.provision.leftStatus
                  && panel.provision.message !== panel.provision.rightStatus ? "\n" + panel.provision.message : "")
     }
     Repeater {
-        model: panel.provision.networks
+        model: panel.glass === panel.provision.glassTarget ? panel.provision.networks : []
         delegate: MobileButton {
             required property var modelData
             Layout.fillWidth: true
@@ -83,8 +86,9 @@ GloveCard {
         onClosed: password.clear()
         contentItem: ColumnLayout {
             spacing: 10
-            Label { text: panel.hand === "left" ? qsTr("给左手配网") : qsTr("给右手配网"); font.pixelSize: 21; font.bold: true }
+            Label { text: panel.glass ? qsTr("给眼镜配网") : panel.hand === "left" ? qsTr("给左手配网") : qsTr("给右手配网"); font.pixelSize: 21; font.bold: true }
             RowLayout {
+                visible: !panel.glass
                 MobileButton { text: qsTr("左手"); primary: panel.hand === "left"; onClicked: panel.hand = "left" }
                 MobileButton { text: qsTr("右手"); primary: panel.hand === "right"; onClicked: panel.hand = "right" }
             }
@@ -135,7 +139,7 @@ GloveCard {
                 text: qsTr("连接 Wi-Fi")
                 primary: true
                 onClicked: {
-                    if (panel.provision.start(panel.hand, ssid.text, password.text, remember.checked))
+                    if (panel.provision.start(panel.glass ? "glass" : panel.hand, ssid.text, password.text, remember.checked))
                         credentials.close()
                 }
             }

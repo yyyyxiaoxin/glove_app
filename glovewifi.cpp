@@ -1,12 +1,14 @@
 #include "glovewifi.h"
 
 #include <QNetworkDatagram>
+#include <QNetworkInterface>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QVersionNumber>
 #include <QSettings>
+#include <QUuid>
 #include <QDateTime>
 #include <QRandomGenerator>
 #include <QtEndian>
@@ -35,6 +37,39 @@ bool isPreviewSession(const QByteArray &session)
 GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
 {
     m_clock.start();
+    QSettings deviceSettings;
+    m_glassId = deviceSettings.value("glass/client").toByteArray();
+    if (m_glassId.size() != 32) {
+        m_glassId = QUuid::createUuid().toByteArray(QUuid::Id128);
+        deviceSettings.setValue("glass/client", m_glassId);
+    }
+    m_glassTimer.setInterval(500);
+    connect(&m_glassTimer, &QTimer::timeout, this, [this] { pollGlass(); });
+    connect(&m_glassSocket, &QUdpSocket::readyRead, this, [this] {
+        while (m_glassSocket.hasPendingDatagrams()) {
+            const auto datagram = m_glassSocket.receiveDatagram(1500);
+            if (!m_glassTimer.isActive() || datagram.senderPort()!=48152) continue;
+            const auto bytes = datagram.data();
+            if (m_glassAddress.isNull() && bytes=="glass1!") {
+                m_glassAddress=datagram.senderAddress();
+                m_glassSeen=m_clock.elapsed();
+                pollGlass();
+                continue;
+            }
+            if (m_glassAddress != datagram.senderAddress()) continue;
+            if (bytes=="glass1-lock") {
+                m_glass={{"locked",true},{"pairing",m_pairUntil>m_clock.elapsed()}};
+            } else {
+                auto obj=QJsonDocument::fromJson(bytes).object();
+                if (obj.value("glass").toInt()!=1) continue;
+                m_glass=obj.toVariantMap();
+                m_glass.insert("online",true);
+                m_pairUntil=-1;
+            }
+            m_glassSeen=m_clock.elapsed();
+            emit glassChanged();
+        }
+    });
     const QSettings settings;
     m_history = settings.value(QStringLiteral("cloud/history")).toList();
     m_linkHistory = settings.value(QStringLiteral("cloud/linkHistory")).toList();
@@ -51,6 +86,61 @@ GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
         m_buttonStatus = tr("未收到确认，请核对手套状态后再试");
         emit changed();
     });
+}
+
+void GloveWifi::watchGlass(bool active)
+{
+    if (active) {
+        if (m_glassSocket.state()!=QAbstractSocket::BoundState &&
+            !m_glassSocket.bind(QHostAddress::AnyIPv4, 0)) return;
+        m_glassTimer.start();
+        pollGlass();
+    } else {
+        m_glassTimer.stop();
+        m_glassSocket.close();
+        m_glassAddress.clear();
+        m_pairUntil=-1;
+        m_glass.clear();
+        emit glassChanged();
+    }
+}
+
+void GloveWifi::pollGlass(char op)
+{
+    if (!m_glassTimer.isActive()) return;
+    if (!m_glassAddress.isNull() && m_clock.elapsed()-m_glassSeen>3000) {
+        m_glassAddress.clear();
+        m_glass.clear();
+        emit glassChanged();
+    }
+    if (m_glassAddress.isNull()) {
+        const QByteArray probe("glass1?");
+        m_glassSocket.writeDatagram(probe,QHostAddress::Broadcast,48152);
+        const auto interfaces=QNetworkInterface::allInterfaces();
+        for (const auto &iface : interfaces) {
+            if (!iface.flags().testFlag(QNetworkInterface::IsUp) ||
+                iface.flags().testFlag(QNetworkInterface::IsLoopBack)) continue;
+            const auto entries=iface.addressEntries();
+            for (const auto &entry : entries)
+                if (entry.broadcast().protocol()==QAbstractSocket::IPv4Protocol)
+                    m_glassSocket.writeDatagram(probe,entry.broadcast(),48152);
+        }
+        return;
+    }
+    if (m_pairUntil>m_clock.elapsed()) op='P';
+    m_glassSocket.writeDatagram(QByteArray("glass1:")+m_glassId+":"+op,m_glassAddress,48152);
+}
+
+void GloveWifi::pairGlass()
+{
+    m_pairUntil=m_clock.elapsed()+15000;
+    pollGlass();
+}
+
+void GloveWifi::mapGlass(int action)
+{
+    if (action>=0 && action<=3 && m_glass.value("online").toBool())
+        pollGlass(char('0'+action));
 }
 
 void GloveWifi::setHand(int index, GlovePort *hand)

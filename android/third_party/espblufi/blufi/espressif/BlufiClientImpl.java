@@ -1314,6 +1314,13 @@ class BlufiClientImpl implements BlufiParameter {
         }
 
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+            StringBuilder services = new StringBuilder();
+            for (BluetoothGattService discovered : gatt.getServices()) {
+                if (services.length() > 0)
+                    services.append(", ");
+                services.append(discovered.getUuid());
+            }
+            Log.i("GloveGattDiag", "status=" + status + " services=[" + services + "]");
             BluetoothGattService service = null;
             BluetoothGattCharacteristic writeChar = null;
             BluetoothGattCharacteristic notifyChar = null;

@@ -41,7 +41,7 @@ Page {
     property var frames: [[], []]
     readonly property var statuses: [leftGlove.status, rightGlove.status]
     readonly property var groups: [
-        {name: qsTr("加速度"), unit: "m/s²", field: "values", offset: 0, limit: 20},
+        {name: qsTr("加速度"), unit: "m/s^2", field: "values", offset: 0, limit: 20},
         {name: qsTr("角速度"), unit: "°/s", field: "values", offset: 3, limit: 180},
         {name: qsTr("磁场"), unit: "µT", field: "magneticField", offset: 0}
     ]
@@ -518,7 +518,7 @@ Page {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: qsTr("AX–AZ 加速度（m/s²） · GX–GZ 角速度（°/s）")
+                            text: qsTr("AX–AZ 加速度（m/s^2） · GX–GZ 角速度（°/s）")
                             color: page.muted
                             font.pixelSize: 11
                         }
