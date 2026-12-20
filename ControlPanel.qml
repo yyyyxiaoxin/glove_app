@@ -17,12 +17,8 @@ ColumnLayout {
             Label { Layout.fillWidth: true; text: qsTr("接收姿态数据") }
             Switch {
                 id: listen
-                checked: panel.wifi.listening
-                onToggled: {
-                    panel.wifi.setListening(checked)
-                    // If bind fails, restore the switch to the actual socket state.
-                    checked = Qt.binding(() => panel.wifi.listening)
-                }
+                checked: panel.wifi.receptionEnabled
+                onToggled: panel.wifi.setListening(checked)
                 indicator: Rectangle {
                     implicitWidth: 47; implicitHeight: 27; radius: 14
                     x: listen.leftPadding

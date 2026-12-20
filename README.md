@@ -117,3 +117,7 @@ balsam -o importedcontent importedcontent/DemoHand.glb
 摄像头模式根据单目图像估计关节方向，手指被遮挡时可能出现抖动或丢失，绕指骨轴的扭转也无法由相邻两个关键点唯一确定。以后接入 IMU 时，可以复用 `rotation` 接口。若 IMU 提供的是世界坐标下的四元数，需要先应用安装姿态和参考坐标系标定，再换算成相对于父骨骼的局部旋转。QML 的四元数构造顺序为 `Qt.quaternion(w, x, y, z)`。
 
 识别模型来自 MediaPipe Hand Landmarker 的官方模型。 [模型说明](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) · [模型文件](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task)
+
+## 手套电量
+
+设备页通过 UDP 48150 接收每秒一包的 GBV1 电压数据，按来源 IP、左右手和 GIM1 会话匹配。断开姿态流或电量包超过 4 秒未更新时隐藏旧读数。百分比按单节锂电池静置电压估算，充电和负载会影响结果。超过 4.20 V 时提示电压偏高，请核实电芯端电压。

@@ -3,6 +3,7 @@
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -24,6 +25,21 @@ constexpr int frameBytes = 174;
 constexpr int maxPending = 16;
 constexpr qint64 framePeriodMicros = 20000;
 constexpr int maxPreviousSessions = 8;
+
+// Approximate resting voltage curve for a single 4.2 V Li-ion cell.
+int batteryPercent(int mv)
+{
+    if (mv < 2500 || mv > 4200) return -1;
+    constexpr int curve[] = {3000, 3500, 3620, 3690, 3740, 3790, 3840, 3910, 3980, 4090, 4200};
+    if (mv <= curve[0]) return 0;
+    for (int i = 1; i <= 10; ++i) {
+        if (mv <= curve[i]) {
+            const int span = curve[i] - curve[i-1];
+            return (i-1)*10 + ((mv-curve[i-1])*10 + span/2)/span;
+        }
+    }
+    return 100;
+}
 
 bool isPreviewSession(const QByteArray &session)
 {
@@ -74,9 +90,20 @@ GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
     m_history = settings.value(QStringLiteral("cloud/history")).toList();
     m_linkHistory = settings.value(QStringLiteral("cloud/linkHistory")).toList();
     connect(&m_socket, &QUdpSocket::readyRead, this, &GloveWifi::read);
-    connect(&m_socket, &QUdpSocket::errorOccurred, this, [this] {
-        m_error = m_socket.errorString();
-        emit changed();
+    m_retry.setSingleShot(true);
+    m_retry.setInterval(2000);
+    connect(&m_retry, &QTimer::timeout, this, &GloveWifi::refreshListener);
+    m_foreground = QGuiApplication::applicationState() == Qt::ApplicationActive;
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationInactive)
+            return; // transient overlays, including permission dialogs
+        m_foreground = state == Qt::ApplicationActive;
+        refreshListener();
+    });
+    connect(qGuiApp, &QCoreApplication::aboutToQuit, this, [this] { setListening(false); });
+    connect(&m_socket, &QUdpSocket::stateChanged, this, [this](QAbstractSocket::SocketState state) {
+        if (state == QAbstractSocket::UnconnectedState && m_enabled && m_foreground)
+            m_retry.start();
     });
     m_refresh.setInterval(200);
     connect(&m_refresh, &QTimer::timeout, this, &GloveWifi::changed);
@@ -157,33 +184,46 @@ void GloveWifi::setHand(int index, GlovePort *hand)
 
 void GloveWifi::toggle()
 {
-    setListening(!listening());
+    setListening(!m_enabled);
 }
 
 void GloveWifi::setListening(bool enabled)
 {
-    if (enabled == listening())
+    m_enabled = enabled;
+    refreshListener();
+}
+
+void GloveWifi::refreshListener()
+{
+    m_retry.stop();
+    if (m_enabled && m_foreground && listening())
         return;
+    m_refresh.stop();
+    m_buttonTimeout.stop();
+    m_buttonRequest = 0;
+    m_buttonStatus.clear();
     m_error.clear();
-    if (!enabled) {
-        m_socket.close();
-        m_refresh.stop();
-        m_buttonTimeout.stop();
-        m_buttonRequest = 0;
-        m_buttonStatus.clear();
-    } else {
-        m_cloudSeen = -1;
-        m_pending = {};
-        m_addresses = {};
-        m_sessions = {};
-        m_previousSessions = {};
-        m_lastSeen = {{-1, -1}};
-        m_lastPair = m_lastSlot = -1;
-        m_pairs = 0;
-        if (m_socket.bind(QHostAddress::AnyIPv4, previewPort))
+    m_socket.abort();
+    m_cloudSeen = -1;
+    m_pending = {};
+    m_addresses = {};
+    m_sessions = {};
+    m_previousSessions = {};
+    m_lastSeen = {{-1, -1}};
+    m_batterySeen = {{-1, -1}};
+    m_lastPair = m_lastSlot = -1;
+    m_pairs = 0;
+    if (m_enabled && m_foreground) {
+        if (m_socket.bind(QHostAddress::AnyIPv4, previewPort, QAbstractSocket::DontShareAddress)) {
+            m_retry.stop();
             m_refresh.start();
-        else
-            m_error = tr("无法监听 UDP %1：%2").arg(previewPort).arg(m_socket.errorString());
+        } else {
+            m_error = m_socket.error() == QAbstractSocket::AddressInUseError
+                ? tr("UDP %1 已被占用，请关闭其他接收程序。每 2 秒自动重试。").arg(previewPort)
+                : tr("无法监听 UDP %1（%2），每 2 秒自动重试。").arg(previewPort).arg(m_socket.errorString());
+            m_socket.abort();
+            m_retry.start();
+        }
     }
     for (auto &hand : m_hands) {
         if (hand)
@@ -379,7 +419,15 @@ QVariantMap GloveWifi::status() const
     const auto recent = [this, now](qint64 time) {
         return listening() && time >= 0 && now - time < 1200;
     };
-    return {{QStringLiteral("leftSeen"), recent(m_lastSeen[0])},
+    const auto battery = [&](int hand) {
+        const bool fresh = recent(m_lastSeen[hand]) && m_batterySeen[hand] >= 0
+                           && now - m_batterySeen[hand] < 4000;
+        const int mv = fresh ? m_batteryMv[hand] : -1;
+        return QVariantMap{{QStringLiteral("mv"), mv}, {QStringLiteral("percent"), batteryPercent(mv)}};
+    };
+    return {{QStringLiteral("leftBattery"), battery(0)},
+            {QStringLiteral("rightBattery"), battery(1)},
+            {QStringLiteral("leftSeen"), recent(m_lastSeen[0])},
             {QStringLiteral("rightSeen"), recent(m_lastSeen[1])},
             {QStringLiteral("leftAddress"), m_addresses[0]},
             {QStringLiteral("rightAddress"), m_addresses[1]},
@@ -393,6 +441,15 @@ void GloveWifi::read()
     while (m_socket.hasPendingDatagrams()) {
         const auto datagram = m_socket.receiveDatagram(1400);
         const auto data = datagram.data();
+        if (data.startsWith("GBV1")) {
+            if (data.size() != 23) continue;
+            const int hand = quint8(data[4]);
+            if (hand > 1 || m_sessions[hand] != data.mid(5, 16)
+                || m_addresses[hand] != datagram.senderAddress().toString()) continue;
+            m_batteryMv[hand] = qFromLittleEndian<quint16>(data.constData() + 21);
+            m_batterySeen[hand] = m_clock.elapsed();
+            continue;
+        }
         if (data.startsWith("GCL1")) {
             readCloud(data.mid(4), datagram.senderAddress().toString());
             continue;
@@ -441,6 +498,7 @@ void GloveWifi::read()
                     m_lastSlot = m_lastPair = -1;
                 }
             }
+            m_batterySeen[hand] = -1;
             m_sessions[hand] = session;
         }
         m_lastSeen[hand] = m_clock.elapsed();

@@ -13,6 +13,7 @@ class GloveWifi : public QObject
     Q_PROPERTY(GlovePort *left READ left WRITE setLeft NOTIFY changed)
     Q_PROPERTY(GlovePort *right READ right WRITE setRight NOTIFY changed)
     Q_PROPERTY(QVariantMap glassState MEMBER m_glass NOTIFY glassChanged)
+    Q_PROPERTY(bool receptionEnabled READ receptionEnabled NOTIFY changed)
     Q_PROPERTY(bool listening READ listening NOTIFY changed)
     Q_PROPERTY(QVariantMap status READ status NOTIFY changed)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
@@ -31,6 +32,7 @@ public:
     GlovePort *right() const { return m_hands[1]; }
     void setLeft(GlovePort *hand) { setHand(0, hand); }
     void setRight(GlovePort *hand) { setHand(1, hand); }
+    bool receptionEnabled() const { return m_enabled; }
     bool listening() const { return m_socket.state() == QAbstractSocket::BoundState; }
     QVariantMap status() const;
     Q_INVOKABLE void toggle();
@@ -66,6 +68,10 @@ private:
     QByteArray m_glassId;
     qint64 m_glassSeen = -1, m_pairUntil = -1;
     void pollGlass(char op = '?');
+    void refreshListener();
+    bool m_enabled = false;
+    bool m_foreground = false;
+    QTimer m_retry;
     QUdpSocket m_socket;
     std::array<QPointer<GlovePort>, 2> m_hands;
     std::array<QMap<qint64, bool>, 2> m_pending;
@@ -73,6 +79,8 @@ private:
     std::array<QList<QByteArray>, 2> m_previousSessions;
     std::array<qint64, 2> m_lastSeen{{-1, -1}};
     std::array<QString, 2> m_addresses;
+    std::array<qint64, 2> m_batterySeen{{-1, -1}};
+    std::array<int, 2> m_batteryMv{};
     QElapsedTimer m_clock;
     QTimer m_refresh;
     qint64 m_lastPair = -1, m_lastSlot = -1;

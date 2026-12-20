@@ -133,6 +133,9 @@ ColumnLayout {
                             required property int index
                             required property string modelData
                             readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
+                            readonly property var battery: index === 0 ? page.wifi.status.leftBattery : page.wifi.status.rightBattery
+                            readonly property int level: battery.percent
+                            readonly property color tone: battery.mv > 4200 ? "#ba3939" : level < 0 ? "#586961" : level <= 10 ? "#ba3939" : level <= 20 ? "#ad5800" : "#137558"
                             Layout.fillWidth: true
                             spacing: 5
 
@@ -144,30 +147,36 @@ ColumnLayout {
                             RowLayout {
                                 spacing: 7
                                 Rectangle {
-                                    implicitWidth: 24
-                                    implicitHeight: 24
-                                    radius: 12
+                                    implicitWidth: 19
+                                    implicitHeight: 11
+                                    radius: 3
                                     color: "transparent"
-                                    border.width: 2
-                                    border.color: "#cfd8d6"
+                                    border.color: gloveRow.tone
                                     Rectangle {
-                                        anchors.centerIn: parent
-                                        width: 12
-                                        height: 7
-                                        radius: 2
-                                        color: "transparent"
-                                        border.width: 1
-                                        border.color: "#61736c"
-                                        Rectangle {
-                                            anchors.left: parent.right
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 2
-                                            height: 3
-                                            color: "#61736c"
-                                        }
+                                        x: 2; y: 2; height: 7; radius: 1
+                                        width: 15 * Math.max(0, gloveRow.level) / 100
+                                        color: gloveRow.tone
+                                    }
+                                    Rectangle {
+                                        x: 19; y: 3; width: 2; height: 5; radius: 1
+                                        color: gloveRow.tone
                                     }
                                 }
-                                Label { text: qsTr("电量未上报"); color: "#586961"; font.pixelSize: 12 }
+                                Label {
+                                    text: gloveRow.level >= 0 ? qsTr("约 %1%").arg(gloveRow.level)
+                                          : gloveRow.battery.mv > 4200 ? qsTr("电压偏高")
+                                          : gloveRow.battery.mv >= 0 ? qsTr("电压异常")
+                                          : gloveRow.online ? qsTr("等待电量") : "—"
+                                    color: gloveRow.tone
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                }
+                            }
+                            Label {
+                                visible: gloveRow.battery.mv > 0
+                                text: (gloveRow.battery.mv / 1000).toFixed(3) + " V"
+                                color: "#586961"
+                                font.pixelSize: 12
                             }
                             Label {
                                 Layout.fillWidth: true

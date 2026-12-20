@@ -1,4 +1,5 @@
 #include "gloveport.h"
+#include "imucalibration.h"
 
 #include <QRegularExpression>
 #include <QSettings>
@@ -16,37 +17,21 @@ constexpr float magneticMicroteslasPerCount = 0.15f; // AK09916 in the wrist ICM
 constexpr float accelerationRmsLimit = 0.045f; // g
 constexpr float gyroRmsLimit = 3.0f; // degrees per second
 
-struct AccelerometerCalibration {
-    float bias[3];
-    float countsPerG[3];
-};
-
-// Six static poses of this project's right glove, checked against a separate COM11 capture.
-// IMU6 uses nominal coefficients because the vertical poses had excessive motion/noise.
-constexpr AccelerometerCalibration rightAccelerometers[] = {
-    {{94.95f, -37.59f, 670.85f}, {4088.81f, 4114.11f, 4127.76f}},
-    {{160.99f, -103.85f, 73.18f}, {4098.43f, 4090.71f, 4112.14f}},
-    {{47.52f, 81.43f, 1109.88f}, {4108.76f, 4119.54f, 4149.73f}},
-    {{203.72f, 17.27f, 721.14f}, {4073.08f, 4098.77f, 4156.49f}},
-    {{142.19f, 51.21f, 717.50f}, {4078.81f, 4090.57f, 4137.25f}},
-    {{43.61f, -24.33f, 706.01f}, {4107.80f, 4081.01f, 4146.09f}},
-    {{0, 0, 0}, {4096, 4096, 4096}},
-    {{69.88f, 22.24f, 639.61f}, {4074.01f, 4093.38f, 4130.35f}},
-    {{239.03f, 61.18f, 1355.64f}, {4101.68f, 4094.79f, 4197.77f}},
-    {{110.96f, 70.60f, 502.97f}, {4092.98f, 4102.09f, 4106.71f}},
-    {{-91.51f, -116.06f, 6.79f}, {8193.05f, 8208.69f, 8267.49f}},
-};
-
+// Same raw counts and per-channel profile as the glove firmware (left = 0).
 QVector3D accelerationInG(const int *raw, int channel, bool rightHand)
 {
-    if (!rightHand) {
-        const float countsPerG = channel == 10 ? 8192.0f : 4096.0f;
-        return QVector3D(raw[0], raw[1], raw[2]) / countsPerG;
-    }
-    const auto &c = rightAccelerometers[channel];
-    return QVector3D((raw[0] - c.bias[0]) / c.countsPerG[0],
-                     (raw[1] - c.bias[1]) / c.countsPerG[1],
-                     (raw[2] - c.bias[2]) / c.countsPerG[2]);
+    const auto &bias = s_cal_accel_bias[rightHand][channel];
+    const auto &scale = s_cal_accel_sensitivity[rightHand][channel];
+    return QVector3D((raw[0] - bias[0]) / scale[0],
+                     (raw[1] - bias[1]) / scale[1],
+                     (raw[2] - bias[2]) / scale[2]);
+}
+
+QVector3D gyroInDps(const int *raw, int channel, bool rightHand)
+{
+    const auto &bias = s_cal_gyro_bias[rightHand][channel];
+    return QVector3D(raw[3] - bias[0], raw[4] - bias[1], raw[5] - bias[2])
+        / gyroCountsPerDegreePerSecond;
 }
 
 #ifdef Q_OS_WIN
@@ -205,12 +190,13 @@ QVariantList GlovePort::readings() const
         QVariantList raw, converted, corrected;
         const auto acceleration = accelerationInG(m_raw.data() + channel * 6, channel, rightHand)
                                   * standardGravity;
+        const auto gyro = gyroInDps(m_raw.data() + channel * 6, channel, rightHand);
         for (int axis = 0; axis < 6; ++axis) {
             const int value = m_raw[channel * 6 + axis];
             raw.append(value);
             const float physical = axis < 3
                 ? acceleration[axis]
-                : value / gyroCountsPerDegreePerSecond;
+                : gyro[axis - 3];
             converted.append(physical);
             if (axis >= 3 && m_sensors[channel].calibrated)
                 corrected.append(physical - m_sensors[channel].bias[axis - 3]);
@@ -297,7 +283,7 @@ void GlovePort::restoreCalibration()
     if (m_role != QStringLiteral("left") && m_role != QStringLiteral("right"))
         return;
     QSettings settings;
-    settings.beginGroup(QStringLiteral("imuCalibration/v1/") + m_role);
+    settings.beginGroup(QStringLiteral("imuCalibration/" IMU_CALIBRATION_VERSION "/") + m_role);
     const auto entries = settings.value(QStringLiteral("channels")).toList();
     if (entries.size() != qsizetype(m_sensors.size()))
         return;
@@ -329,7 +315,7 @@ void GlovePort::saveCalibration() const
                                    {QStringLiteral("aligned"), sensor.aligned}});
     }
     QSettings settings;
-    settings.setValue(QStringLiteral("imuCalibration/v1/") + m_role + QStringLiteral("/channels"), entries);
+    settings.setValue(QStringLiteral("imuCalibration/" IMU_CALIBRATION_VERSION "/") + m_role + QStringLiteral("/channels"), entries);
     settings.sync();
 }
 
@@ -556,8 +542,7 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
         auto &sensor = m_sensors[i];
         const int k = i * 6;
         const auto accel = accelerationInG(m_raw.data() + k, i, rightHand);
-        const QVector3D gyro = QVector3D(m_raw[k+3], m_raw[k+4], m_raw[k+5])
-            / gyroCountsPerDegreePerSecond;
+        const QVector3D gyro = gyroInDps(m_raw.data() + k, i, rightHand);
         const float magnitude = accel.length();
         const bool gravityReliable = std::abs(magnitude - 1.0f) < 0.18f;
         if (gravityReliable
