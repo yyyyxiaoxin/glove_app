@@ -15,6 +15,45 @@ ColumnLayout {
     readonly property bool watching: visible && glass && Qt.application.state === Qt.ApplicationActive
     onWatchingChanged: if (wifi) wifi.watchGlass(watching)
     Component.onDestruction: if (glass && wifi) wifi.watchGlass(false)
+    component PowerReadout: ColumnLayout {
+        id: power
+        required property bool online
+        required property var reading
+        required property string heading
+        required property string fallback
+        readonly property int mv: online ? (reading.mv ?? -1) : -1
+        readonly property int level: online ? (reading.percent ?? reading.battery ?? -1) : -1
+        readonly property bool charging: online && !!reading.estimatedCharging
+        readonly property bool invalid: mv > 4400 || (mv > 0 && mv < 2500)
+        spacing: 4
+        Label {
+            text: power.heading
+            color: power.online ? "#137558" : "#586961"
+            font.pixelSize: 16
+        }
+        Label {
+            Layout.fillWidth: true
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 19
+            font.pixelSize: 30
+            font.bold: true
+            text: !power.online ? "—" : power.invalid ? qsTr("电压异常")
+                : power.charging ? qsTr("充电中") : power.level >= 0 ? power.level + "%"
+                : power.mv > 4200 ? qsTr("检测中") : "—"
+            color: power.invalid ? "#ba3939" : power.charging ? "#137558"
+                : power.level < 0 ? "#586961" : power.level <= 10 ? "#ba3939"
+                : power.level <= 20 ? "#ad5800" : "#193631"
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: !power.online ? power.fallback : power.mv <= 0 ? qsTr("等待电量")
+                : (power.mv / 1000).toFixed(3) + " V"
+                  + (power.charging ? qsTr(" · 推测") : power.level >= 0 ? qsTr(" · 估算电量") : "")
+            color: "#586961"
+            font.pixelSize: 12
+        }
+    }
     function axes(offset) {
         const a = board.imu
         if (!live || !a || a.length !== 6) return "—"
@@ -128,64 +167,14 @@ ColumnLayout {
 
                     Repeater {
                         model: [qsTr("左手"), qsTr("右手")]
-                        delegate: ColumnLayout {
-                            id: gloveRow
+                        delegate: PowerReadout {
                             required property int index
                             required property string modelData
-                            readonly property bool online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
-                            readonly property var battery: index === 0 ? page.wifi.status.leftBattery : page.wifi.status.rightBattery
-                            readonly property int level: battery.percent
-                            readonly property color tone: battery.mv > 4200 ? "#ba3939" : level < 0 ? "#586961" : level <= 10 ? "#ba3939" : level <= 20 ? "#ad5800" : "#137558"
                             Layout.fillWidth: true
-                            spacing: 5
-
-                            Label {
-                                text: gloveRow.modelData
-                                font.pixelSize: 18
-                                font.weight: Font.Medium
-                            }
-                            RowLayout {
-                                spacing: 7
-                                Rectangle {
-                                    implicitWidth: 19
-                                    implicitHeight: 11
-                                    radius: 3
-                                    color: "transparent"
-                                    border.color: gloveRow.tone
-                                    Rectangle {
-                                        x: 2; y: 2; height: 7; radius: 1
-                                        width: 15 * Math.max(0, gloveRow.level) / 100
-                                        color: gloveRow.tone
-                                    }
-                                    Rectangle {
-                                        x: 19; y: 3; width: 2; height: 5; radius: 1
-                                        color: gloveRow.tone
-                                    }
-                                }
-                                Label {
-                                    text: gloveRow.level >= 0 ? qsTr("约 %1%").arg(gloveRow.level)
-                                          : gloveRow.battery.mv > 4200 ? qsTr("电压偏高")
-                                          : gloveRow.battery.mv >= 0 ? qsTr("电压异常")
-                                          : gloveRow.online ? qsTr("等待电量") : "—"
-                                    color: gloveRow.tone
-                                    font.pixelSize: 13
-                                    font.weight: Font.Medium
-                                }
-                            }
-                            Label {
-                                visible: gloveRow.battery.mv > 0
-                                text: (gloveRow.battery.mv / 1000).toFixed(3) + " V"
-                                color: "#586961"
-                                font.pixelSize: 12
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                text: gloveRow.online ? qsTr("已收到姿态帧")
-                                    : page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
-                                color: gloveRow.online ? "#218465" : "#586961"
-                                font.pixelSize: 12
-                            }
+                            online: index === 0 ? page.wifi.status.leftSeen : page.wifi.status.rightSeen
+                            reading: index === 0 ? page.wifi.status.leftBattery : page.wifi.status.rightBattery
+                            heading: modelData + (online ? qsTr(" · 已连接") : qsTr(" · 离线"))
+                            fallback: page.wifi.listening ? qsTr("等待姿态帧") : qsTr("本机接收未开启")
                         }
                     }
                 }
@@ -210,29 +199,14 @@ ColumnLayout {
                 width: deviceOverview.width
                 height: deviceOverview.height
                 spacing: 8
-                ColumnLayout {
+                PowerReadout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 130
                     spacing: 8
-                    Label {
-                        text: page.live ? qsTr("已连接") : page.board.locked ? qsTr("待绑定") : qsTr("等待连接")
-                        color: page.live ? "#137558" : "#586961"
-                        font.pixelSize: 16
-                    }
-                    Label {
-                        text: page.live && page.board.battery >= 0 ? page.board.battery + "%" : "—"
-                        font.pixelSize: 30
-                        font.bold: true
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: page.live ? (page.board.mv ? (page.board.mv/1000).toFixed(3) + " V" : qsTr("未读到电压"))
-                            + (page.board.battery < 0 ? qsTr(" · 待核对") : qsTr(" · 估算电量"))
-                            : page.provision.glassStatus
-                        color: "#586961"
-                        font.pixelSize: 12
-                    }
+                    online: page.live
+                    reading: page.board
+                    heading: page.live ? qsTr("已连接") : page.board.locked ? qsTr("待绑定") : qsTr("等待连接")
+                    fallback: page.provision.glassStatus
                 }
                 Image {
                     Layout.preferredWidth: Math.min(155, overviewViewport.width * 0.4)

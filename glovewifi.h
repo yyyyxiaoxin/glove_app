@@ -1,4 +1,5 @@
 #pragma once
+#include "batteryreading.h"
 
 #include "gloveport.h"
 #include <QMap>
@@ -80,7 +81,8 @@ private:
     std::array<qint64, 2> m_lastSeen{{-1, -1}};
     std::array<QString, 2> m_addresses;
     std::array<qint64, 2> m_batterySeen{{-1, -1}};
-    std::array<int, 2> m_batteryMv{};
+    std::array<BatteryReading, 2> m_power{};
+    BatteryReading m_glassPower;
     QElapsedTimer m_clock;
     QTimer m_refresh;
     qint64 m_lastPair = -1, m_lastSlot = -1;

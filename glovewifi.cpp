@@ -27,20 +27,6 @@ constexpr qint64 framePeriodMicros = 20000;
 constexpr int maxPreviousSessions = 8;
 
 // Approximate resting voltage curve for a single 4.2 V Li-ion cell.
-int batteryPercent(int mv)
-{
-    if (mv < 2500 || mv > 4200) return -1;
-    constexpr int curve[] = {3000, 3500, 3620, 3690, 3740, 3790, 3840, 3910, 3980, 4090, 4200};
-    if (mv <= curve[0]) return 0;
-    for (int i = 1; i <= 10; ++i) {
-        if (mv <= curve[i]) {
-            const int span = curve[i] - curve[i-1];
-            return (i-1)*10 + ((mv-curve[i-1])*10 + span/2)/span;
-        }
-    }
-    return 100;
-}
-
 bool isPreviewSession(const QByteArray &session)
 {
     return session.startsWith("preview-") && session.size() == 16
@@ -74,11 +60,14 @@ GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
             }
             if (m_glassAddress != datagram.senderAddress()) continue;
             if (bytes=="glass1-lock") {
+                m_glassPower = {};
                 m_glass={{"locked",true},{"pairing",m_pairUntil>m_clock.elapsed()}};
             } else {
                 auto obj=QJsonDocument::fromJson(bytes).object();
                 if (obj.value("glass").toInt()!=1) continue;
                 m_glass=obj.toVariantMap();
+                m_glassPower.update(obj.value("mv").toInt(), false);
+                m_glass.insert("estimatedCharging", m_glassPower.charging);
                 m_glass.insert("online",true);
                 m_pairUntil=-1;
             }
@@ -128,6 +117,7 @@ void GloveWifi::watchGlass(bool active)
         m_glassAddress.clear();
         m_pairUntil=-1;
         m_glass.clear();
+        m_glassPower = {};
         emit glassChanged();
     }
 }
@@ -138,6 +128,7 @@ void GloveWifi::pollGlass(char op)
     if (!m_glassAddress.isNull() && m_clock.elapsed()-m_glassSeen>3000) {
         m_glassAddress.clear();
         m_glass.clear();
+        m_glassPower = {};
         emit glassChanged();
     }
     if (m_glassAddress.isNull()) {
@@ -422,8 +413,10 @@ QVariantMap GloveWifi::status() const
     const auto battery = [&](int hand) {
         const bool fresh = recent(m_lastSeen[hand]) && m_batterySeen[hand] >= 0
                            && now - m_batterySeen[hand] < 4000;
-        const int mv = fresh ? m_batteryMv[hand] : -1;
-        return QVariantMap{{QStringLiteral("mv"), mv}, {QStringLiteral("percent"), batteryPercent(mv)}};
+        const auto reading = fresh ? m_power[hand] : BatteryReading{};
+        return QVariantMap{{QStringLiteral("mv"), reading.mv},
+                           {QStringLiteral("percent"), reading.percent},
+                           {QStringLiteral("estimatedCharging"), reading.charging}};
     };
     return {{QStringLiteral("leftBattery"), battery(0)},
             {QStringLiteral("rightBattery"), battery(1)},
@@ -446,7 +439,9 @@ void GloveWifi::read()
             const int hand = quint8(data[4]);
             if (hand > 1 || m_sessions[hand] != data.mid(5, 16)
                 || m_addresses[hand] != datagram.senderAddress().toString()) continue;
-            m_batteryMv[hand] = qFromLittleEndian<quint16>(data.constData() + 21);
+            if (m_batterySeen[hand] < 0 || m_clock.elapsed() - m_batterySeen[hand] >= 4000)
+                m_power[hand] = {};
+            m_power[hand].update(qFromLittleEndian<quint16>(data.constData() + 21));
             m_batterySeen[hand] = m_clock.elapsed();
             continue;
         }
