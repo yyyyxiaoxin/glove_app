@@ -42,6 +42,17 @@ if (!$code.Contains('wifi_preview_publish_cloud(')) {
     Replace-Anchor 'gpio_get_level(5)' '(gpio_get_level(4) && gpio_get_level(5))'
     Replace-Anchor 'GPIO5' 'GPIO4/5'
 }
+# Refresh the embedded preview when upgrading a previously integrated project.
+$start = $code.IndexOf('/* Inserted into the model task in main.c by install.ps1. */')
+if ($start -ge 0) {
+    $end = $code.IndexOf('static esp_err_t play_model_result(', $start)
+    if ($end -lt 0) { throw 'Missing model result handler' }
+    $preview = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'cloud_preview.inc'))
+    if ($code.Contains('#include "button_controls.inc"')) {
+        $preview = $preview.Replace('    char *json = cJSON_PrintUnformatted(root);', '    button_controls_status(root);' + "`n" + '    char *json = cJSON_PrintUnformatted(root);')
+    }
+    $code = $code.Substring(0,$start) + $preview + "`n" + $code.Substring($end)
+}
 if (!$code.Contains('#include "button_controls.inc"')) {
     $task = '(?s)static void button_task\(void \*unused\).*?(?=static void acquisition_task\()'
     if ([regex]::Matches($code, $task).Count -ne 1) { throw 'Expected button task missing.' }

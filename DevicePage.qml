@@ -377,48 +377,80 @@ ColumnLayout {
                 }
             }
         }
-        GloveCard {
+        Rectangle {
             visible: page.glass
             Layout.fillWidth: true
-            title: qsTr("眼镜状态")
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: page.live ? (page.board.imuPage ? qsTr("姿态页") : qsTr("主页"))
-                      + (page.board.recording ? qsTr("  ·  正在转写") : qsTr("  ·  未录音"))
-                      : page.board.locked ? (page.board.pairing ? qsTr("请在 15 秒内长按 IO7 三秒确认") : qsTr("首次查看需在眼镜上确认绑定"))
-                      : qsTr("等待眼镜上线，请确认两台设备已接入同一局域网")
-                color: "#147358"
-                font.weight: Font.Medium
-            }
-            MobileButton {
-                visible: !!page.board.locked
-                enabled: !page.board.pairing
-                text: qsTr("绑定此手机")
-                onClicked: page.wifi.pairGlass()
-            }
-            Label { text: qsTr("最近转写"); color: "#586961"; font.pixelSize: 13 }
-            Label {
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                wrapMode: Text.WrapAnywhere
-                text: page.live ? (page.board.text || qsTr("暂无转写")) : "—"
-                font.pixelSize: 16
-            }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e5ece9" }
-            Label {
-                text: page.live && !page.board.imu ? qsTr("IMU 未检测到") : qsTr("IMU")
-                font.weight: Font.DemiBold
-            }
-            Repeater {
-                model: [qsTr("加速度 · m/s^2"), qsTr("角速度 · °/s")]
-                delegate: ColumnLayout {
-                    id: sensorRow
-                    required property string modelData
-                    required property int index
+            radius: 22
+            color: "white"
+            implicitHeight: Math.max(208, glassBody.implicitHeight + 32)
+            ColumnLayout {
+                id: glassBody
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                spacing: 10
+                Label { text: "眼镜状态"; font.pixelSize: 17; font.weight: Font.Medium }
+                RowLayout {
                     Layout.fillWidth: true
-                    Label { text: sensorRow.modelData; color: sensorRow.index ? "#7250a4" : "#137558"; font.pixelSize: 13 }
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.axes(sensorRow.index*3) }
+                    spacing: 4
+                    Repeater {
+                        model: ["主页", "姿态查看", "采集与转写"]
+                        delegate: Rectangle {
+                            id: stateChip
+                            required property int index
+                            required property string modelData
+                            readonly property bool selected: page.live && index === (page.board.imuPage ? 1 : page.board.recording ? 2 : 0)
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: index === 2 ? 115 : 88
+                            implicitHeight: 36
+                            radius: 12
+                            color: selected ? "#157965" : "#f0f4f3"
+                            Behavior on color { ColorAnimation { duration: 180 } }
+                            Label {
+                                anchors.fill: parent
+                                text: stateChip.modelData
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                color: stateChip.selected ? "white" : "#516961"
+                                font.bold: stateChip.selected
+                                font.pixelSize: 13
+                            }
+                        }
+                    }
+                }
+                MobileButton {
+                    visible: !!page.board.locked
+                    enabled: !page.board.pairing
+                    Layout.fillWidth: true
+                    text: page.board.pairing ? "15 秒内长按 IO7 三秒确认" : "绑定此手机"
+                    onClicked: page.wifi.pairGlass()
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WrapAnywhere
+                    textFormat: Text.PlainText
+                    text: page.live ? (page.board.recording ? "正在转写    " : "最近转写    ") + (page.board.text || "暂无转写") : "等待眼镜连接"
+                    font.pixelSize: 15
+                }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e5ece9" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Repeater {
+                        model: ["加速度  m/s²", "角速度  °/s"]
+                        delegate: ColumnLayout {
+                            id: sensor
+                            required property string modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            Label { text: sensor.modelData; color: sensor.index ? "#7250a4" : "#137558"; font.pixelSize: 12 }
+                            Label {
+                                Layout.fillWidth: true
+                                text: page.axes(sensor.index*3).replace(/ +/g, " ")
+                                font.pixelSize: 12
+                                minimumPixelSize: 8
+                                fontSizeMode: Text.HorizontalFit
+                            }
+                        }
+                    }
                 }
             }
         }

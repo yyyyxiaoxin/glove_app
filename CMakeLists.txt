@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(first_try VERSION 0.1 LANGUAGES CXX)
-set(glove_android_version "1.3.15" CACHE STRING "Android version name")
-set(glove_android_version_code 29 CACHE STRING "Android version code")
+set(glove_android_version "1.3.16" CACHE STRING "Android version name")
+set(glove_android_version_code 30 CACHE STRING "Android version code")
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -66,9 +66,11 @@ if(WIN32 OR ANDROID)
 endif()
 
 if(WIN32)
-    find_package(Qt6 REQUIRED COMPONENTS SerialPort)
-    list(APPEND glove_qml GloveDashboard.qml GloveReadings.qml)
-    target_link_libraries(appfirst_try PRIVATE Qt6::SerialPort)
+    find_package(Qt6 REQUIRED COMPONENTS SerialPort Network)
+    list(APPEND glove_sources glovewifi.cpp glovewifi.h batteryreading.h)
+    target_compile_definitions(appfirst_try PRIVATE GLOVE_ANDROID_VERSION="${glove_android_version}")
+    list(APPEND glove_qml GloveDashboard.qml GloveReadings.qml ModelTiming.qml)
+    target_link_libraries(appfirst_try PRIVATE Qt6::SerialPort Qt6::Network)
 elseif(ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS Network)
     list(APPEND glove_qml GloveAndroid.qml Hand3DView.qml ControlPanel.qml

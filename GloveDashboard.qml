@@ -6,9 +6,9 @@ import QtCore
 
 ApplicationWindow {
     id: window
-    width: 1250
-    height: 880
-    minimumWidth: 780
+    width: Math.min(1440, Screen.desktopAvailableWidth * 0.94)
+    height: Math.min(990, Screen.desktopAvailableHeight * 0.9)
+    minimumWidth: 880
     minimumHeight: 550
     visible: true
     title: qsTr("双手 IMU 数据看板")
@@ -26,19 +26,37 @@ ApplicationWindow {
     readonly property color muted: "#56656d"
     readonly property color leftAccent: "#087c78"
     readonly property color rightAccent: "#6557b9"
+    GloveWifi {
+        id: wifi
+        left: leftGlove
+        right: rightGlove
+        Component.onCompleted: { setListening(true); watchGlass(true) }
+        onModelReport: report => window.receive("wifi", report)
+    }
+    Shortcut { sequence: "Ctrl+1"; onActivated: window.section = "overview" }
+    Shortcut { sequence: "Ctrl+2"; onActivated: window.section = "readings" }
+    Shortcut { sequence: "Ctrl+3"; onActivated: window.section = "history" }
+    Shortcut { sequence: "Ctrl+4"; onActivated: window.section = "settings" }
+    onSectionChanged: scroll.contentItem.contentY = 0
+    function captureNow() {
+        if (!captureEnabled) return
+        if (wifi.receptionEnabled) wifi.controlCapture(!recording)
+        else leftGlove.capture()
+    }
     property string section: "overview"
     property string leftFingerTestStatus: ""
     property var cycles: ({})
     property var current: ({})
-    readonly property bool recording: leftGlove.status.capture === qsTr("采集中")
-    readonly property bool captureEnabled: leftGlove.connected
+    property var selectedRecord: null
+    readonly property bool recording: wifi.receptionEnabled ? wifi.cloud.phase === "recording" : leftGlove.status.capture === qsTr("采集中")
+    readonly property bool captureEnabled: wifi.receptionEnabled ? wifi.cloud.fresh && !wifi.buttonPending && (recording || !!wifi.cloud.ready) : leftGlove.connected
         && ![qsTr("停录 · 等待结果"), qsTr("已提交 · 等待文字"), qsTr("识别完成")].includes(leftGlove.status.capture)
 
     Settings {
         id: preferences
         category: "GloveDashboard"
-        property string leftPort: "COM15"
-        property string rightPort: "COM11"
+        property string leftPort: "COM24"
+        property string rightPort: "COM15"
         property bool shortcuts: true
         property bool confirmRecording: false
         property int recordKey: 0
@@ -65,12 +83,19 @@ ApplicationWindow {
         const session = data.session || ""
         if (session === "")
             return
-        const record = cycles[session] || {session: session, time: Qt.formatDateTime(new Date(), "MM-dd HH:mm:ss")}
+        const recordingNow = type === "wifi" && data.phase === "recording"
+        const reset = type === "start" || (recordingNow && cycles[session]?.phase !== "recording")
+        const record = (!reset && cycles[session]) || {session: session, time: Qt.formatDateTime(new Date(), "MM-dd HH:mm:ss")}
+        // Recording beacons can still carry the previous recognition result.
+        if (recordingNow)
+            data = {phase: data.phase, frames_left: data.frames_left, frames_right: data.frames_right}
         Object.assign(record, data)
+        if (record.latency_ms !== undefined && record.stop_to_text_ms === undefined)
+            record.stop_to_text_ms = record.latency_ms
         cycles[session] = record
         if (type !== "upload")
             current = Object.assign({}, record)
-        if (type === "text" || type === "error" || type === "done" || (type === "audio" && record.text))
+        if ((type === "wifi" && (record.text || record.error)) || type === "testDone" || type === "text" || type === "error" || type === "done" || (type === "audio" && record.text))
             preferences.results = saveRecord(preferences.results, record)
         if (type === "done" || (type === "upload" && data.http === undefined))
             preferences.uploads = saveRecord(preferences.uploads, record)
@@ -91,21 +116,7 @@ ApplicationWindow {
         if (preferences.confirmRecording && !recording)
             confirm.open()
         else
-            leftGlove.capture()
-    }
-
-    function latencyReport() {
-        if (current.stop_to_text_ms === undefined)
-            return qsTr("等待固件上报本轮识别耗时。")
-        const total = Number(current.stop_to_text_ms)
-        if (current.stop_to_submit_ms === undefined || total <= 0)
-            return qsTr("已收到停录到文字的总耗时，缺少提交阶段的计时。")
-        const preparation = Number(current.stop_to_submit_ms)
-        if (preparation < 0 || preparation > total)
-            return qsTr("本轮阶段时间无法对齐，请核对固件会话日志。")
-        return preparation > total / 2
-            ? qsTr("停录到提交占主要耗时。可核对右手补帧和最终批次确认。")
-            : qsTr("提交后的等待占主要耗时，包含网络请求、云端处理和结果轮询。")
+            captureNow()
     }
 
     Shortcut {
@@ -119,7 +130,7 @@ ApplicationWindow {
         title: qsTr("开始双手采集")
         standardButtons: Dialog.Ok | Dialog.Cancel
         modal: true
-        onAccepted: leftGlove.capture()
+        onAccepted: if (!window.recording) window.captureNow()
         Label { text: qsTr("左手固件将启动双手采集，并执行已有的识别流程。") }
     }
 
@@ -140,7 +151,7 @@ ApplicationWindow {
                     font.bold: true
                 }
                 Label {
-                    text: qsTr("串口监测、实时骨骼和采集记录")
+                    text: "v" + wifi.appVersion + "    ·    Ctrl + 1–4 切换页面"
                     color: window.muted
                 }
             }
@@ -180,6 +191,65 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 title: qsTr("设备连接")
                 RowLayout {
+                    Layout.fillWidth: true
+                    Button {
+                        text: wifi.receptionEnabled ? "切换到串口" : "切换到 Wi-Fi"
+                        enabled: !window.recording && (wifi.receptionEnabled || (!leftGlove.connected && !rightGlove.connected))
+                        onClicked: wifi.toggle()
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: window.muted
+                        text: wifi.receptionEnabled ? wifi.status.error || "Wi-Fi   ·   UDP 48150   ·   请将设备和电脑接入同一局域网"
+                            : "USB   ·   921600 波特   ·   断开双手串口后可切换 Wi-Fi"
+                    }
+                    Button {
+                        visible: !!wifi.glassState.locked
+                        text: wifi.glassState.pairing ? "等待绑定" : "绑定眼镜"
+                        onClicked: wifi.pairGlass()
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: wifi.receptionEnabled
+                    spacing: 12
+                    Repeater {
+                        model: ["左手", "右手", "眼镜"]
+                        delegate: Rectangle {
+                            id: power
+                            required property int index
+                            required property string modelData
+                            readonly property var dataMap: index === 0 ? wifi.status.leftBattery : index === 1 ? wifi.status.rightBattery : wifi.glassState
+                            readonly property bool online: index === 0 ? wifi.status.leftSeen : index === 1 ? wifi.status.rightSeen : !!dataMap.online
+                            readonly property int pct: dataMap.percent ?? dataMap.battery ?? -1
+                            readonly property bool charging: !!dataMap.estimatedCharging
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 84
+                            radius: 14
+                            color: index === 1 ? "#f2effb" : "#edf7f4"
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                Column {
+                                    Layout.fillWidth: true
+                                    spacing: 5
+                                    Label { text: power.modelData + (power.online ? "  ·  已连接" : "  ·  等待连接"); font.bold: true }
+                                    Label { color: window.muted; text: power.online && power.dataMap.mv > 0 ? (power.dataMap.mv / 1000).toFixed(3) + " V" + (power.charging ? " · 推测" : power.pct >= 0 ? " · 估算" : "") : "暂无电压" }
+                                }
+                                Label {
+                                    font.pixelSize: window.width < 1060 ? 21 : 29
+                                    font.bold: true
+                                    text: !power.online ? "—" : power.charging ? "充电中" : power.pct >= 0 ? power.pct + "%" : power.dataMap.mv > 4400 ? "异常" : "—"
+                                    color: !power.online ? window.muted : power.charging ? "#137558" : power.dataMap.mv > 4400 || (power.pct >= 0 && power.pct <= 10) ? "#ba3939" : "#193631"
+                                }
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    visible: !wifi.receptionEnabled
                     Layout.fillWidth: true
                     spacing: 14
                     Repeater {
@@ -226,6 +296,7 @@ ApplicationWindow {
                     Layout.alignment: Qt.AlignTop
                     title: qsTr("左手 · IMU 状态")
                     accent: window.leftAccent
+                    showSerialDetails: !wifi.receptionEnabled
                     glove: leftGlove
                 }
                 GloveHandStatus {
@@ -234,6 +305,7 @@ ApplicationWindow {
                     title: qsTr("右手 · IMU 状态")
                     accent: window.rightAccent
                     tint: "#eeebfb"
+                    showSerialDetails: !wifi.receptionEnabled
                     glove: rightGlove
                 }
             }
@@ -269,7 +341,7 @@ ApplicationWindow {
                             required property int index
                             required property GlovePort modelData
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 265
+                            Layout.preferredHeight: Math.max(250, Math.min(520, window.height * 0.39))
                             radius: 18
                             color: index === 0 ? "#eaf6f3" : "#f1eff9"
                             GloveScene {
@@ -287,6 +359,20 @@ ApplicationWindow {
                                         window.leftFingerTestStatus = testStatus
                                 }
                             }
+                            MouseArea {
+                                anchors.fill: parent
+                                property real startX
+                                property real startY
+                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                onPressed: mouse => { startX = mouse.x; startY = mouse.y }
+                                onPositionChanged: mouse => {
+                                    preferences.headingAngle = Math.max(-180, Math.min(180, preferences.headingAngle + (mouse.x-startX)*0.5))
+                                    preferences.viewAngle = Math.max(-65, Math.min(65, preferences.viewAngle + (mouse.y-startY)*0.5))
+                                    startX = mouse.x; startY = mouse.y
+                                }
+                                onWheel: wheel => preferences.zoom = Math.max(0.6, Math.min(1.25, preferences.zoom + wheel.angleDelta.y/2400))
+                                onDoubleClicked: { preferences.zoom = 1; preferences.viewAngle = 0; preferences.headingAngle = 0 }
+                            }
                             Label {
                                 anchors.left: parent.left
                                 anchors.top: parent.top
@@ -303,7 +389,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     text: lockLeftWrist.checked
                         ? window.leftFingerTestStatus
-                        : qsTr("① 手背朝上、手指朝屏幕平放，点「张手归零」。② 手指和手掌保持伸直，绕手腕抬起指尖约 45°，点「抬指对齐」。每步静止约 3 秒。")
+                        : qsTr("拖动旋转 · 滚轮缩放 · 双击复位　　① 手背朝上、手指朝屏幕平放，点「张手归零」。② 手指和手掌保持伸直，绕手腕抬起指尖约 45°，点「抬指对齐」。每步静止约 3 秒。")
                     color: window.muted
                 }
             }
@@ -311,15 +397,16 @@ ApplicationWindow {
             GloveCard {
                 visible: window.section === "overview"
                 Layout.fillWidth: true
-                title: qsTr("本次采集与句子结果")
+                title: qsTr("采集控制")
                 accent: "#d47b2a"
                 RowLayout {
                     Layout.fillWidth: true
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: window.current.text || (window.current.code ? qsTr("识别失败 · ") + window.current.code
-                                                                          : qsTr("等待双手识别结果"))
+                        text: !wifi.receptionEnabled ? leftGlove.status.capture
+                            : !wifi.cloud.fresh ? "等待左手上报" : window.recording ? "正在采集"
+                            : wifi.buttonStatus || (wifi.cloud.ready ? "模型就绪" : "等待模型就绪")
                         font.pixelSize: 21
                         font.weight: Font.DemiBold
                     }
@@ -330,6 +417,12 @@ ApplicationWindow {
                     }
                 }
                 Label { color: window.muted; text: qsTr("固件以左手协调双手，返回一条合并识别的句子。") }
+            }
+
+            ModelTiming {
+                visible: window.section === "overview" || window.section === "history"
+                Layout.fillWidth: true
+                record: window.section === "history" && window.selectedRecord ? window.selectedRecord : window.current
             }
 
             GloveCard {
@@ -388,12 +481,16 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: window.section === "history" ? JSON.parse(preferences.results) : []
-                    delegate: Label {
+                    delegate: Button {
                         required property var modelData
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: modelData.time + "    " + (modelData.text || modelData.code || modelData.error || qsTr("本轮已结束"))
-                              + (modelData.stop_to_text_ms === undefined ? "" : "   ·   " + modelData.stop_to_text_ms + " ms")
+                        flat: true
+                        text: modelData.time + "    " + (modelData.text || modelData.code || modelData.error || "本轮已结束")
+                              + "    ·    查看耗时  ↑"
+                        onClicked: {
+                            window.selectedRecord = modelData
+                            scroll.contentItem.contentY = 0
+                        }
                     }
                 }
             }
@@ -424,21 +521,8 @@ ApplicationWindow {
             GloveCard {
                 visible: window.section === "overview" || window.section === "history"
                 Layout.fillWidth: true
-                title: qsTr("时延与链路分析")
+                title: qsTr("双手传输质量")
                 accent: "#6557b9"
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: qsTr("停录到提交") + " " + (window.current.stop_to_submit_ms ?? "—") + " ms   ·   "
-                          + qsTr("停录到文字") + " " + (window.current.stop_to_text_ms ?? "—") + " ms   ·   "
-                          + qsTr("停录到首块音频") + " " + (window.current.stop_to_first_i2s_ms ?? "—") + " ms"
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: qsTr("规则分析") + "  " + window.latencyReport()
-                    color: window.muted
-                }
                 Repeater {
                     model: [leftGlove, rightGlove]
                     delegate: Label {

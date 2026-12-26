@@ -19,6 +19,19 @@ ApplicationWindow {
     palette.highlight: "#207b6d"
     palette.highlightedText: "white"
     property int currentPage: 1
+    signal switchGloveMode()
+    property int queuedAction: 0
+    function gloveAction(action) {
+        if (action !== 2 && action !== 3) return
+        if (featurePopup.visible) {
+            queuedAction = action
+            featurePopup.dismiss()
+            return
+        }
+        if (pages.depth !== 1 || pages.busy) return
+        if (action === 3) pages.pushItem(calibrationScreen)
+        else switchGloveMode()
+    }
     property int resetSequence: 0
     property bool pendingUpdate: false
     readonly property var titles: [qsTr("采集分析"), qsTr("设备"), qsTr("设置")]
@@ -45,6 +58,15 @@ ApplicationWindow {
         left: leftReceiver
         right: rightReceiver
         Component.onCompleted: { setListening(true); checkUpdate(true) }
+        property int lastEvent: -1
+        onChanged: {
+            const state = cloud
+            if (!state.fresh || !state.buttons || !Number.isFinite(state.mode_events)) { lastEvent = -1; return }
+            const n = state.mode_events ?? 0
+            if (lastEvent >= 0 && n > lastEvent && Qt.application.state === Qt.ApplicationActive)
+                window.gloveAction(state.buttons[state.mode_gpio - 4])
+            lastEvent = n
+        }
         onUpdateAvailable: {
             window.pendingUpdate = true
             window.showPendingUpdate()
@@ -204,6 +226,13 @@ ApplicationWindow {
             }
             Item {
                 id: tabs
+                Connections {
+                    target: window
+                    function onSwitchGloveMode() {
+                        tabs.goTo(1)
+                        screens.itemAt(1).item.toggleMode()
+                    }
+                }
                 property real pagePosition: 1
                 property real dragStart: 1
                 anchors.fill: parent
@@ -308,6 +337,10 @@ ApplicationWindow {
             id: scroll
             readonly property bool blocksPageSwipe: deviceContent.blocksPageSwipe
             readonly property int overviewSection: deviceContent.section
+            function toggleMode() {
+                deviceContent.glass = false
+                deviceContent.selectSection(1 - deviceContent.section)
+            }
             function moveOverviewSwipe(delta) { deviceContent.dragSection(delta) }
             function finishOverviewSwipe(cancelled) { deviceContent.finishSectionDrag(cancelled) }
             function ownsOverviewSwipe(source, position) {
@@ -379,7 +412,13 @@ ApplicationWindow {
         id: featurePopup
         wifi: receiver
         provision: provisioning
-        onClosed: window.showPendingUpdate()
+        onGloveAction: action => window.gloveAction(action)
+        onClosed: {
+            const action = window.queuedAction
+            window.queuedAction = 0
+            if (action) Qt.callLater(() => window.gloveAction(action))
+            else window.showPendingUpdate()
+        }
     }
     Popup {
         id: updatePopup

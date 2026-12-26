@@ -82,6 +82,9 @@ GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
     m_retry.setSingleShot(true);
     m_retry.setInterval(2000);
     connect(&m_retry, &QTimer::timeout, this, &GloveWifi::refreshListener);
+#ifdef Q_OS_WIN
+    m_foreground = true;
+#else
     m_foreground = QGuiApplication::applicationState() == Qt::ApplicationActive;
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationInactive)
@@ -89,6 +92,7 @@ GloveWifi::GloveWifi(QObject *parent) : QObject(parent)
         m_foreground = state == Qt::ApplicationActive;
         refreshListener();
     });
+#endif
     connect(qGuiApp, &QCoreApplication::aboutToQuit, this, [this] { setListening(false); });
     connect(&m_socket, &QUdpSocket::stateChanged, this, [this](QAbstractSocket::SocketState state) {
         if (state == QAbstractSocket::UnconnectedState && m_enabled && m_foreground)
@@ -153,6 +157,12 @@ void GloveWifi::pairGlass()
 {
     m_pairUntil=m_clock.elapsed()+15000;
     pollGlass();
+}
+
+void GloveWifi::pressGlass()
+{
+    if (m_glass.value("online").toBool() && m_glass.value("remoteKey").toBool())
+        pollGlass('K');
 }
 
 void GloveWifi::mapGlass(int action)
@@ -230,14 +240,17 @@ QString GloveWifi::appVersion() const
 
 void GloveWifi::cardDragFeedback() const
 {
+#ifdef Q_OS_ANDROID
     const auto context = QNativeInterface::QAndroidApplication::context();
     QJniObject::callStaticMethod<void>("org/example/handpose/GloveActivity",
                                       "cardDragFeedback", "(Landroid/content/Context;)V",
                                       context.object());
+#endif
 }
 
 void GloveWifi::checkUpdate(bool automatic)
 {
+#ifdef Q_OS_ANDROID
     if (m_checkingUpdate)
         return;
     m_checkingUpdate = true;
@@ -292,6 +305,9 @@ void GloveWifi::checkUpdate(bool automatic)
             emit updateAvailable();
     });
     m_updatePoll.start(300);
+#else
+    Q_UNUSED(automatic)
+#endif
 }
 
 QVariantMap GloveWifi::cloud() const
@@ -316,7 +332,7 @@ void GloveWifi::controlCapture(bool start)
 void GloveWifi::saveButtonMapping(int gpio4, int gpio5, int gpio6)
 {
     for (int action : {gpio4, gpio5, gpio6}) {
-        if (action < 0 || action > 2)
+        if (action < 0 || action > (m_cloud.value("button_version").toInt() >= 2 ? 3 : 2))
             return;
     }
     sendButtonCommand("mapping " + QByteArray::number(gpio4) + ' ' + QByteArray::number(gpio5)
@@ -367,6 +383,17 @@ void GloveWifi::readCloud(const QByteArray &payload, const QString &address)
     }
     const auto session = event.value(QStringLiteral("session")).toString();
     auto result = event.value(QStringLiteral("result")).toMap();
+#ifdef Q_OS_WIN
+    if (!session.isEmpty() && (!result.contains("session") || result.value("session") == session)) {
+        for (auto it = event.cbegin(); it != event.cend(); ++it)
+            if (it.key().endsWith("_ms") || it.key() == "frames_left" || it.key() == "frames_right")
+                if (!result.contains(it.key())) result.insert(it.key(), it.value());
+        result.insert("session", session);
+        result.insert("phase", event.value("phase"));
+        if (!event.value("error").toString().isEmpty()) result.insert("error", event.value("error"));
+        if (event != m_cloud) emit modelReport(result);
+    }
+#endif
     bool newTranslation = false;
     if (!session.isEmpty() && !result.value(QStringLiteral("text")).toString().isEmpty()) {
         result.insert(QStringLiteral("session"), session);

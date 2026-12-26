@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 Page {
     id: page
+    FontMetrics { id: axisFont; font.pixelSize: 11 }
     required property GlovePort leftGlove
     required property GlovePort rightGlove
     required property color surfaceColor
@@ -93,7 +94,7 @@ Page {
         id: viewport
         anchors.fill: parent
         clip: true
-        readonly property real cardHeight: Math.max(height - 24, chartCard.implicitHeight, axisCard.implicitHeight + 46)
+        readonly property real cardHeight: Math.max(height - 24, chartCard.implicitHeight)
 
         ScrollView {
             id: scroll
@@ -116,7 +117,7 @@ Page {
                 Rectangle {
                     id: chartCard
                     Layout.fillWidth: true
-                    implicitHeight: chartContent.implicitHeight + 72
+                    implicitHeight: chartContent.implicitHeight + 30
                     Layout.preferredHeight: viewport.cardHeight
                     radius: 22
                     color: "white"
@@ -287,7 +288,7 @@ Page {
 
                             Item {
                                 id: plot
-                                readonly property real rowHeight: Math.max(24, (viewport.height - 320) / page.channelCount)
+                                readonly property real rowHeight: Math.max(22, (viewport.height - 350) / page.channelCount)
                                 readonly property int axisWidth: 72
                                 readonly property real halfWidth: (width - axisWidth) / 2
                                 Layout.fillWidth: true
@@ -339,7 +340,7 @@ Page {
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     x: 2
                                                     width: parent.width - 4
-                                                    spacing: 3
+                                                    spacing: 2
                                                     Repeater {
                                                         model: 2
                                                         delegate: Rectangle {
@@ -347,8 +348,8 @@ Page {
                                                             required property int index
                                                             readonly property real value: page.magnitude(bar.index, channel.index, index)
                                                             width: parent.width
-                                                            height: 4
-                                                            radius: 2
+                                                            height: Math.max(4, Math.min(12, plot.rowHeight * 0.24))
+                                                            radius: height / 2
                                                             color: bar.status.channels[channel.index] === 0 ? "#ebd7d1" : "#e8eeeb"
 
                                                             Rectangle {
@@ -477,8 +478,8 @@ Page {
                     }
                     ViewButtons {
                         anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 13
+                        anchors.top: parent.top
+                        anchors.margins: 10
                     }
                 }
             }
@@ -491,7 +492,7 @@ Page {
             height: viewport.height
             clip: true
             contentWidth: availableWidth
-            contentHeight: viewport.cardHeight + 24
+            contentHeight: axisCard.height + 24
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             GloveCard {
                 title: qsTr("全部轴数据")
@@ -499,7 +500,7 @@ Page {
                 x: (axisScroll.availableWidth - width) / 2
                 y: 4
                 width: Math.min(640, axisScroll.availableWidth - 24)
-                height: viewport.cardHeight
+                height: Math.max(implicitHeight, viewport.cardHeight)
 
                 Repeater {
                     model: page.handNames
@@ -525,7 +526,7 @@ Page {
                         GridLayout {
                             Layout.fillWidth: true
                             columns: 7
-                            rowSpacing: 5
+                            rowSpacing: Math.max(3, (viewport.cardHeight - 242) / 22 - axisFont.height)
                             columnSpacing: 3
                             Repeater {
                                 model: ["IMU", "AX", "AY", "AZ", "GX", "GY", "GZ"]
@@ -576,8 +577,8 @@ Page {
             }
             ViewButtons {
                 parent: axisCard
-                anchors.left: axisCard.left
-                anchors.bottom: axisCard.bottom
+                anchors.right: axisCard.right
+                anchors.top: axisCard.top
                 anchors.margins: 13
             }
             HorizontalSwipe {

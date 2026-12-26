@@ -6,65 +6,92 @@ import QtQuick.Layouts
 GloveCard {
     id: panel
     required property GloveWifi wifi
-    readonly property var cloudState: wifi.cloud
-    readonly property bool available: cloudState.fresh && cloudState.buttons !== undefined
-    readonly property bool recording: cloudState.phase === "recording"
-    readonly property var options: [qsTr("停用"), qsTr("开始 / 终止采集"), qsTr("模式键（预留）")]
-    readonly property var firmwareMapping: cloudState.buttons || [1, 1, 0]
-    property var draft: null
-    title: qsTr("左手按键")
-
-    MobileButton {
-        Layout.fillWidth: true
-        primary: true
-        text: panel.recording ? qsTr("终止采集") : panel.cloudState.busy ? qsTr("等待本次处理") : qsTr("开始采集")
-        enabled: panel.available && !panel.wifi.buttonPending && (panel.recording || !panel.cloudState.busy)
-        onClicked: panel.wifi.controlCapture(!panel.recording)
+    required property bool glass
+    signal gloveAction(int action)
+    readonly property var stateData: glass ? wifi.glassState : wifi.cloud
+    readonly property bool available: glass ? !!stateData.online : !!stateData.fresh && !!stateData.buttons
+    readonly property bool upgraded: glass ? !!stateData.remoteKey : stateData.button_version >= 2
+    readonly property var mapping: glass ? [stateData.key ?? 0] : stateData.buttons || [1,2,3]
+    readonly property var actions: glass ? ["开始 / 停止转写","切换主页与姿态页","返回主页","停用"] : ["停用","开始 / 结束采集","模式切换","设备校准"]
+    property int editing: -1
+    onAvailableChanged: if (!available) editing = -1
+    onGlassChanged: editing = -1
+    onVisibleChanged: editing = -1
+    title: glass ? "眼镜按键" : "手套按键"
+    Timer { id: cooldown; interval: 800 }
+    Repeater {
+        model: panel.glass ? 1 : 3
+        delegate: RowLayout {
+            id: keyRow
+            required property int index
+            readonly property int action: panel.mapping[index] ?? 0
+            readonly property string name: panel.glass ? "IO7" : "GPIO" + (4 + index)
+            Layout.fillWidth: true
+            MobileButton {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                primary: true
+                font.pixelSize: 13
+                leftPadding: 5
+                rightPadding: 5
+                text: keyRow.name + "  " + (panel.glass && keyRow.action === 0 ? (panel.stateData.recording ? "停止转写" : "开始转写")
+                    : !panel.glass && keyRow.action === 1 ? (panel.stateData.phase === "recording" ? "结束采集" : "开始采集") : panel.actions[keyRow.action])
+                enabled: panel.available && !cooldown.running && (panel.glass ? panel.upgraded && keyRow.action !== 3
+                    : !panel.wifi.buttonPending && keyRow.action !== 0 && (keyRow.action !== 1 || panel.stateData.phase === "recording" || !panel.stateData.busy))
+                onClicked: {
+                    cooldown.restart()
+                    if (panel.glass) panel.wifi.pressGlass()
+                    else if (keyRow.action === 1) panel.wifi.controlCapture(panel.stateData.phase !== "recording")
+                    else panel.gloveAction(keyRow.action)
+                }
+            }
+            MobileButton {
+                text: panel.editing === keyRow.index ? "收起" : "自定义"
+                enabled: panel.available && !panel.wifi.buttonPending && !cooldown.running
+                onClicked: panel.editing = panel.editing === keyRow.index ? -1 : keyRow.index
+            }
+        }
     }
     Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: !panel.available
-              ? qsTr("等待左手连接热点并上报按键状态")
-              : panel.wifi.buttonStatus
+        font.pixelSize: 12
+        color: "#546d68"
+        text: !panel.available ? (panel.glass ? "请连接并绑定眼镜" : "等待左手上报按键状态")
+            : !panel.upgraded ? (panel.glass ? "远程短按需要更新眼镜固件" : "设备校准映射需要更新左手固件")
+            : panel.glass ? "点击 IO7 触发短按，长按实体键可切换页面" : panel.wifi.buttonStatus || "模式切换可在设备状态与 3D 显示间切换"
     }
-    Repeater {
-        model: 3
-        delegate: RowLayout {
-            required property int index
-            Layout.fillWidth: true
-            Label { text: "GPIO" + (index + 4) }
-            ComboBox {
+    ColumnLayout {
+        visible: panel.editing >= 0
+        Layout.fillWidth: true
+        Label { text: (panel.glass ? "IO7" : "GPIO" + (panel.editing + 4)) + " · 选择后保存到设备"; font.bold: true }
+        Repeater {
+            model: panel.actions
+            delegate: MobileButton {
+                required property int index
+                required property string modelData
                 Layout.fillWidth: true
-                model: panel.options
-                enabled: panel.available && !panel.wifi.buttonPending
-                currentIndex: (panel.draft || panel.firmwareMapping)[index]
-                onActivated: selected => {
-                    const mapping = Array.from(panel.draft || panel.firmwareMapping)
-                    mapping[index] = selected
-                    panel.draft = mapping
+                primary: panel.mapping[panel.editing] === index
+                enabled: panel.available && !cooldown.running && !panel.wifi.buttonPending && (panel.glass || index < 3 || panel.upgraded)
+                text: modelData
+                onClicked: {
+                    if (panel.glass) panel.wifi.mapGlass(index)
+                    else {
+                        const m = Array.from(panel.mapping)
+                        m[panel.editing] = index
+                        panel.wifi.saveButtonMapping(m[0],m[1],m[2])
+                    }
+                    cooldown.restart()
+                    panel.editing = -1
                 }
             }
         }
     }
     MobileButton {
+        visible: !panel.glass && panel.upgraded && panel.editing < 0
+        enabled: panel.available && !panel.wifi.buttonPending
         Layout.fillWidth: true
-        text: qsTr("保存到左手")
-        enabled: panel.available && !panel.wifi.buttonPending && panel.draft !== null
-        onClicked: panel.wifi.saveButtonMapping(panel.draft[0], panel.draft[1], panel.draft[2])
-    }
-    Connections {
-        target: panel.wifi
-        function onChanged() {
-            if (panel.draft && panel.draft.every((choice, i) => choice === panel.firmwareMapping[i]))
-                panel.draft = null
-        }
-    }
-    Label {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        text: panel.cloudState.mode_events > 0
-            ? qsTr("最近一次模式键：GPIO%1 · 已触发 %2 次").arg(panel.cloudState.mode_gpio).arg(panel.cloudState.mode_events)
-            : qsTr("模式键当前只上报按键事件")
+        text: "恢复默认映射"
+        onClicked: panel.wifi.saveButtonMapping(1,2,3)
     }
 }

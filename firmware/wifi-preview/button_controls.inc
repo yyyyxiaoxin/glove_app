@@ -1,10 +1,10 @@
 /* Included in main.c after toggle_recording(). */
 #include "nvs.h"
 
-enum { BUTTON_DISABLED, BUTTON_CAPTURE, BUTTON_MODE };
+enum { BUTTON_DISABLED, BUTTON_CAPTURE, BUTTON_MODE, BUTTON_CALIBRATE };
 static const gpio_num_t button_pins[] = {GPIO_NUM_4, GPIO_NUM_5, GPIO_NUM_6};
 static portMUX_TYPE button_lock = portMUX_INITIALIZER_UNLOCKED;
-static uint8_t button_actions[3] = {BUTTON_CAPTURE, BUTTON_CAPTURE, BUTTON_DISABLED};
+static uint8_t button_actions[3] = {BUTTON_CAPTURE, BUTTON_MODE, BUTTON_CALIBRATE};
 static uint32_t button_ack;
 static const char *button_result = "";
 static unsigned mode_events;
@@ -33,6 +33,7 @@ static void button_controls_status(cJSON *root)
     cJSON_AddItemToObject(root, "buttons", cJSON_CreateIntArray(values, 3));
     cJSON_AddNumberToObject(root, "button_ack", ack);
     cJSON_AddStringToObject(root, "button_result", result);
+    cJSON_AddNumberToObject(root, "button_version", 2);
     cJSON_AddNumberToObject(root, "mode_events", events);
     cJSON_AddNumberToObject(root, "mode_gpio", gpio);
 }
@@ -67,7 +68,7 @@ static void handle_phone_button_command(void)
         }
     } else if (sscanf(message, "GCT1 %" SCNx32 " mapping %u %u %u%n",
                       &request, &map[0], &map[1], &map[2], &end) == 4 && !message[end] &&
-               map[0] <= BUTTON_MODE && map[1] <= BUTTON_MODE && map[2] <= BUTTON_MODE) {
+               map[0] <= BUTTON_CALIBRATE && map[1] <= BUTTON_CALIBRATE && map[2] <= BUTTON_CALIBRATE) {
         const uint8_t actions[] = {map[0], map[1], map[2]};
         nvs_handle_t storage;
         result = "storage";
@@ -97,7 +98,7 @@ static void button_task(void *unused)
         uint8_t actions[3];
         size_t size = sizeof(actions);
         if (nvs_get_blob(storage, "mapping", actions, &size) == ESP_OK && size == sizeof(actions) &&
-            actions[0] <= BUTTON_MODE && actions[1] <= BUTTON_MODE && actions[2] <= BUTTON_MODE) {
+            actions[0] <= BUTTON_CALIBRATE && actions[1] <= BUTTON_CALIBRATE && actions[2] <= BUTTON_CALIBRATE) {
             portENTER_CRITICAL(&button_lock);
             memcpy(button_actions, actions, sizeof(actions));
             portEXIT_CRITICAL(&button_lock);
@@ -125,7 +126,7 @@ static void button_task(void *unused)
             stable[i] = level;
             if (level) continue;
             if (button_actions[i] == BUTTON_CAPTURE) capture_pressed = true;
-            if (button_actions[i] == BUTTON_MODE) {
+            if (button_actions[i] == BUTTON_MODE || button_actions[i] == BUTTON_CALIBRATE) {
                 portENTER_CRITICAL(&button_lock);
                 ++mode_events;
                 last_mode_gpio = button_pins[i];

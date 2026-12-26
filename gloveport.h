@@ -37,7 +37,7 @@ public:
     Q_INVOKABLE void calibrateAxes();
     Q_INVOKABLE void capture();
     Q_INVOKABLE QString latestAnalysis() const;
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
     void setWifiActive(bool active);
     void ingestWifiFrame(const std::array<int, 69> &raw, qint64 scheduled, quint32 sequence,
                          int valid, bool mag, bool synced, const QByteArray &session);
@@ -69,7 +69,7 @@ private:
     };
 
     void reset();
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
     void restoreCalibration();
     void saveCalibration() const;
 #endif
@@ -82,7 +82,9 @@ private:
 
 #ifdef Q_OS_WIN
     QSerialPort m_port;
-#elif defined(Q_OS_ANDROID)
+    QString m_speechSession;
+#endif
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
     bool m_wifiActive = false;
     QByteArray m_wifiSession;
 #endif

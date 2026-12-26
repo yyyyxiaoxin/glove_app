@@ -16,7 +16,25 @@ replacement = """
             ]
         return public
 """.strip("\n")
+old = replacement
+replacement = old.replace("        return public", """
+            public['word_alternatives'] = [
+                [dict(word=alt['word'], score=round(alt['score'], 4))
+                 for alt in segment.get('alternatives', [])
+                 if alt.get('word') and alt['word'] != selected and isinstance(alt.get('score'), (int, float))][:2]
+                for selected, segment in zip(public['selected_words'], segments)
+            ]
+        return public""")
+server = path.with_name("server.py")
+runtime = server.read_text(encoding="utf-8")
+strip_alternatives = "segments=[{k: v for k, v in s.items() if k != 'alternatives'} for s in selected['segments']]"
+keep_alternatives = "segments=selected['segments']"
+if keep_alternatives not in runtime and runtime.count(strip_alternatives) != 1:
+    raise SystemExit("Expected selected segments in backend/server.py")
 if replacement not in source:
+    anchor = old if old in source else anchor
     if source.count(anchor) != 1:
         raise SystemExit("Expected capture response in backend/jobs.py")
     path.write_text(source.replace(anchor, replacement), encoding="utf-8")
+if strip_alternatives in runtime:
+    server.write_text(runtime.replace(strip_alternatives, keep_alternatives), encoding="utf-8")

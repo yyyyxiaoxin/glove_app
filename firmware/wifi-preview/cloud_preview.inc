@@ -6,7 +6,7 @@ static void wifi_preview_remember_result(const cJSON *result, const char *sessio
 {
     cJSON *copy = cJSON_CreateObject();
     if (!copy) return;
-    const char *fields[] = {"text", "selected_words", "word_confidences", "message"};
+    const char *fields[] = {"text", "selected_words", "word_confidences", "word_alternatives", "timing", "message"};
     for (size_t i = 0; i < sizeof(fields) / sizeof(*fields); ++i) {
         const cJSON *item = cJSON_GetObjectItemCaseSensitive(result, fields[i]);
         if (item) cJSON_AddItemToObject(copy, fields[i], cJSON_Duplicate(item, true));
@@ -34,6 +34,18 @@ static void wifi_preview_publish_cloud(int64_t now, uint64_t session, bool busy,
     if (preview_result && preview_result_session == session)
         cJSON_AddItemReferenceToObject(root, "result", preview_result);
     char *json = cJSON_PrintUnformatted(root);
+    // Drop optional details before sacrificing the selected words and scores.
+    if (json && strlen(json) > 1300 && preview_result_session == session) {
+        cJSON_DeleteItemFromObjectCaseSensitive(root, "result");
+        cJSON *compact = cJSON_Duplicate(preview_result, true);
+        if (compact) {
+            cJSON_DeleteItemFromObjectCaseSensitive(compact, "timing");
+            cJSON_DeleteItemFromObjectCaseSensitive(compact, "word_alternatives");
+            cJSON_AddItemToObject(root, "result", compact);
+            cJSON_free(json);
+            json = cJSON_PrintUnformatted(root);
+        }
+    }
     if (json && strlen(json) > 1300) {
         cJSON_free(json);
         cJSON_DeleteItemFromObjectCaseSensitive(root, "result");

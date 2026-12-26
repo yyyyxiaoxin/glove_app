@@ -5,7 +5,9 @@
 #include <QMap>
 #include <QPointer>
 #include <QUdpSocket>
+#ifdef Q_OS_ANDROID
 #include <QJniObject>
+#endif
 
 class GloveWifi : public QObject
 {
@@ -39,6 +41,7 @@ public:
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void watchGlass(bool active);
     Q_INVOKABLE void pairGlass();
+    Q_INVOKABLE void pressGlass();
     Q_INVOKABLE void mapGlass(int action);
     Q_INVOKABLE void setListening(bool enabled);
     QString appVersion() const;
@@ -54,6 +57,7 @@ signals:
     void changed();
     void glassChanged();
     void historyChanged();
+    void modelReport(const QVariantMap &report);
     void linkHistoryChanged();
     void updateAvailable();
 
@@ -88,7 +92,9 @@ private:
     qint64 m_lastPair = -1, m_lastSlot = -1;
     quint64 m_pairs = 0;
     QString m_error;
+#ifdef Q_OS_ANDROID
     QJniObject m_updateBridge;
+#endif
     QTimer m_updatePoll;
     QString m_updateStatus, m_updateUrl;
     bool m_checkingUpdate = false;

@@ -7,7 +7,7 @@ ColumnLayout {
     id: page
     required property GloveWifi wifi
     readonly property var cloud: wifi.cloud
-    readonly property var result: cloud.result || ({})
+    readonly property var result: cloud.result || (!cloud.fresh && records.length ? records[0] : ({}))
     readonly property var records: wifi.history
     readonly property color ink: "#22352f"
     readonly property color muted: "#536862"
@@ -34,6 +34,7 @@ ColumnLayout {
         case "draining": return qsTr("上传并等待翻译")
         case "playing": return qsTr("翻译已返回 · 手套播报中")
         case "error": return qsTr("本次处理失败")
+        case "done": return qsTr("识别完成")
         case "idle": return qsTr("等待采集")
         default: return phase || qsTr("等待上报")
         }
@@ -45,176 +46,178 @@ ColumnLayout {
         historyList.positionViewAtBeginning()
     }
 
-    GloveCard {
-        title: qsTr("云端模型与链路")
-        accent: page.accent
-        Layout.fillWidth: true
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 15
-            Item {
-                Layout.preferredWidth: 84
-                Layout.preferredHeight: 84
-                TapHandler { onTapped: page.openHistory(1) }
-                Canvas {
-                    id: ring
-                    anchors.fill: parent
-                    property real fraction: page.records.length ? page.timing.count / page.records.length : 0
-                    onFractionChanged: requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d")
-                        ctx.clearRect(0, 0, width, height)
-                        const radius = (width - 12) / 2
-                        ctx.lineWidth = 7
-                        ctx.strokeStyle = "#e9e3f4"
-                        ctx.beginPath()
-                        ctx.arc(width / 2, height / 2, radius, 0, Math.PI * 2)
-                        ctx.stroke()
-                        if (fraction > 0) {
-                            ctx.strokeStyle = page.accent
-                            ctx.lineCap = "round"
-                            ctx.beginPath()
-                            ctx.arc(width / 2, height / 2, radius, -Math.PI / 2, (2 * fraction - 0.5) * Math.PI)
-                            ctx.stroke()
+    component Words: ColumnLayout {
+        id: words
+        required property var resultData
+        spacing: 8
+        function score(v) {
+            return Number.isFinite(v) && v >= 0 && v <= 1 ? (v * 100).toFixed(1) + "%" : "未返回"
+        }
+        Repeater {
+            model: words.resultData.selected_words || []
+            delegate: Rectangle {
+                id: token
+                required property string modelData
+                required property int index
+                readonly property var confidence: (words.resultData.word_confidences || [])[index]
+                readonly property var related: (words.resultData.word_alternatives || [])[index] || []
+                Layout.fillWidth: true
+                implicitHeight: wordBody.implicitHeight + 22
+                radius: 15
+                color: "#f3f6f7"
+                ColumnLayout {
+                    id: wordBody
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 13 }
+                    spacing: 7
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: String(token.index + 1).padStart(2,"0"); color: "#647b77"; font.pixelSize: 12 }
+                        Label { Layout.fillWidth: true; text: token.modelData; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; font.pixelSize: 19; font.bold: true }
+                        Label { text: words.score(token.confidence); color: "#137558"; font.bold: true }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 5
+                        radius: 3
+                        color: "#dfe8e6"
+                        Rectangle {
+                            height: parent.height; radius: 3
+                            color: "#26a488"
+                            width: parent.width * (words.score(token.confidence) === "未返回" ? 0 : token.confidence)
+                            Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
                         }
                     }
-                }
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 1
                     Label {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: page.timing.count + "/" + page.records.length
-                        color: page.ink
-                        font.pixelSize: 17
-                        font.bold: true
-                    }
-                    Label {
-                        text: qsTr("有时延")
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        font.pixelSize: 10
-                        color: page.muted
+                        Layout.fillWidth: true
+                        color: "#665a8e"
+                        font.pixelSize: 12
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        text: token.related.length ? "候选词    " + token.related.map(item => item.word + "  " + words.score(item.score)).join("    ")
+                            : words.resultData.word_alternatives ? "无其他候选词" : "未返回候选词"
                     }
                 }
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 5
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: !page.cloud.fresh ? qsTr("等待左手上报")
-                          : page.cloud.ready ? qsTr("云端模型在线") : qsTr("云端模型未就绪")
-                    color: page.cloud.fresh && page.cloud.ready ? "#167768" : "#926226"
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: page.cloud.fresh ? page.phaseLabel(page.cloud.phase) : qsTr("等待手套连接热点")
-                    color: page.muted
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: page.timing.count ? qsTr("平均时延 %1 ms").arg(page.timing.average) : qsTr("暂无时延数据")
-                    color: page.muted
-                }
-            }
-        }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            visible: page.cloud.fresh && !!page.cloud.error
-            text: page.cloud.error || ""
-            color: "#a84234"
-        }
-        MobileButton {
-            Layout.fillWidth: true
-            text: qsTr("查看链路记录")
-            onClicked: page.openHistory(1)
         }
     }
 
-    GloveCard {
-        title: qsTr("词语重组")
-        accent: page.accent
+    readonly property bool ready: !!cloud.fresh && !!cloud.ready
+    readonly property bool waiting: !!cloud.fresh && (cloud.phase === "recording" || cloud.phase === "draining")
+    readonly property var shown: waiting ? ({}) : result
+    Rectangle {
         Layout.fillWidth: true
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: sentence.implicitHeight + 32
-            radius: 16
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#eee9fc" }
-                GradientStop { position: 1; color: "#f5f0fc" }
+        radius: 26
+        implicitHeight: hero.implicitHeight + 40
+        gradient: Gradient {
+            GradientStop { position: 0; color: page.ready ? "#daf4eb" : "#e5e9f7"; Behavior on color { ColorAnimation { duration: 280 } } }
+            GradientStop { position: 1; color: "white" }
+        }
+        ColumnLayout {
+            id: hero
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 20 }
+            spacing: 8
+            RowLayout {
+                Rectangle {
+                    id: liveDot
+                    implicitWidth: 12; implicitHeight: 12; radius: 6
+                    color: page.ready ? "#07986c" : "#8b94af"
+                    SequentialAnimation on opacity {
+                        running: page.visible && page.waiting && !!page.cloud.fresh
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.38; duration: 560 }
+                        NumberAnimation { to: 1; duration: 560 }
+                        onStopped: liveDot.opacity = 1
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: !page.cloud.fresh ? "等待手套连接" : page.ready ? "云端模型在线" : "云端模型未就绪"
+                    font.pixelSize: 24
+                    font.bold: true
+                    color: page.ready ? "#11664f" : "#394761"
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.muted
+                text: page.cloud.fresh ? page.phaseLabel(page.cloud.phase) : "请让左手连接本机热点"
+            }
+            Label {
+                Layout.topMargin: 18
+                color: page.muted
+                text: page.cloud.fresh ? "识别结果" : "上次识别结果"
             }
             Label {
                 id: sentence
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 16
+                Layout.fillWidth: true
+                Layout.minimumHeight: 125
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: text.length <= 16 ? 35 : 27
+                font.bold: true
+                color: page.ink
+                text: page.shown.text || (!page.cloud.fresh ? "暂无结果" : page.cloud.phase === "recording" ? "正在采集…" : page.waiting ? "正在识别…" : "等待下一句")
+                onTextChanged: appear.restart()
+                ParallelAnimation {
+                    id: appear
+                    NumberAnimation { target: sentence; property: "opacity"; from: 0.35; to: 1; duration: 280 }
+                    NumberAnimation { target: sentence; property: "scale"; from: 0.96; to: 1; duration: 310; easing.type: Easing.OutCubic }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.pixelSize: page.result.text ? 26 : 18
-                font.weight: Font.DemiBold
-                color: page.result.text ? "#332661" : page.muted
-                text: page.result.text || qsTr("等待云端返回句子")
+                color: page.cloud.error ? "#a3552b" : page.muted
+                text: !page.cloud.fresh ? "" : page.cloud.error || (page.cloud.phase === "recording" ? "再次按下采集键结束"
+                    : page.waiting ? "等待云端返回" : page.captureKeys ? "按左手 " + page.captureKeys + " 开始采集" : "在设备页设置采集键")
             }
         }
+    }
+    GloveCard {
+        Layout.fillWidth: true
+        title: "识别词语与置信度"
+        Words { Layout.fillWidth: true; resultData: page.shown }
         Label {
             Layout.fillWidth: true
+            visible: !(page.shown.selected_words || []).length
             wrapMode: Text.Wrap
-            visible: Number.isFinite(page.result.latency_ms)
-            text: visible ? qsTr("结束采集到收到句子  %1 ms").arg(page.result.latency_ms) : ""
             color: page.muted
-            font.pixelSize: 12
+            text: page.shown.text ? "本轮仅收到句子，暂无分词数据" : "识别完成后显示每个手语词及候选词"
         }
-        Label {
+    }
+    GloveCard {
+        Layout.fillWidth: true
+        title: "数据时延链路"
+        accent: page.accent
+        RowLayout {
             Layout.fillWidth: true
-            text: qsTr("识别词语")
-            color: page.ink
-            font.weight: Font.DemiBold
-        }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            visible: !(page.result.selected_words || []).length
-            text: page.result.text ? qsTr("本次只返回了句子")
-                : page.cloud.phase === "recording"
-                    ? (page.captureKeys ? qsTr("采集中，再按一次左手 %1 结束").arg(page.captureKeys) : qsTr("采集中，可在设备页终止"))
-                : page.cloud.phase === "draining" ? qsTr("等待云端返回识别词语")
-                : page.captureKeys ? qsTr("按左手 %1 开始采集").arg(page.captureKeys) : qsTr("可在设备页开始采集")
-            color: page.muted
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 7
+            spacing: 18
             Repeater {
-                model: page.result.selected_words || []
-                delegate: Rectangle {
-                    required property int index
-                    required property string modelData
-                    width: Math.min(parent.width, word.implicitWidth + 18)
-                    height: word.implicitHeight + 12
-                    radius: 11
-                    color: "#e8f3ee"
-                    Label {
-                        id: word
-                        anchors.fill: parent
-                        anchors.margins: 5
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        color: "#235746"
-                        text: {
-                            const score = (page.result.word_confidences || [])[parent.index]
-                            return parent.modelData + (Number.isFinite(score) ? "  " + (score * 100).toFixed(1) + "%" : "")
-                        }
-                    }
+                model: [["停录至收到句子", page.shown.latency_ms], ["历史平均", page.timing.count ? page.timing.average : null]]
+                delegate: ColumnLayout {
+                    id: metric
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Label { text: metric.modelData[0]; color: page.muted; font.pixelSize: 12 }
+                    Label { text: Number.isFinite(metric.modelData[1]) ? metric.modelData[1] + " ms" : "—"; font.pixelSize: 21; font.bold: true }
                 }
             }
         }
+        Repeater {
+            model: [["感知模型","perception_ms"],["候选重排","rerank_ms"],["组句","llm_generation_ms"],["模型全流程","model_pipeline_ms"]]
+            delegate: Label {
+                required property var modelData
+                readonly property var elapsed: (page.shown.timing || ({}))[modelData[1]]
+                visible: Number.isFinite(elapsed)
+                text: modelData[0] + "    " + elapsed + " ms"
+                color: page.muted
+            }
+        }
+        MobileButton { Layout.fillWidth: true; text: "查看链路记录"; onClicked: page.openHistory(1) }
     }
 
     GloveCard {
@@ -299,10 +302,15 @@ ColumnLayout {
                         text: visible ? qsTr("时延 %1 ms").arg(entry.modelData.latency_ms) : ""
                         color: page.muted
                     }
+                    Words {
+                        Layout.fillWidth: true
+                        visible: !historyPanel.linkMode
+                        resultData: entry.modelData
+                    }
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        visible: text.length > 0
+                        visible: historyPanel.linkMode && text.length > 0
                         text: historyPanel.linkMode
                             ? (entry.modelData.ready ? qsTr("模型在线") : qsTr("模型未就绪"))
                               + (entry.modelData.error ? "\n" + entry.modelData.error : "")

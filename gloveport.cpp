@@ -124,7 +124,7 @@ GlovePort::GlovePort(QObject *parent) : QObject(parent)
 bool GlovePort::connected() const
 {
 #ifdef Q_OS_WIN
-    return m_port.isOpen();
+    return m_port.isOpen() || m_wifiActive;
 #else
     return m_wifiActive;
 #endif
@@ -243,9 +243,12 @@ QVariantList GlovePort::alignedGravity() const
 void GlovePort::reset()
 {
         m_buffer.clear();
+#ifdef Q_OS_WIN
+        m_speechSession.clear();
+#endif
         m_error.clear();
         m_sensors = {};
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
         restoreCalibration();
 #endif
         m_lastReceipt = m_lastScheduled = m_pendingTime = m_healthAt = -1;
@@ -260,6 +263,7 @@ void GlovePort::reset()
 void GlovePort::toggle()
 {
 #ifdef Q_OS_WIN
+    if (m_wifiActive) return;
     if (connected()) {
         m_calibrationFrames = 0;
         m_port.close();
@@ -277,7 +281,7 @@ void GlovePort::toggle()
 #endif
 }
 
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
 void GlovePort::restoreCalibration()
 {
     if (m_role != QStringLiteral("left") && m_role != QStringLiteral("right"))
@@ -369,7 +373,7 @@ void GlovePort::calibrateAxes()
 void GlovePort::capture()
 {
 #ifdef Q_OS_WIN
-    if (connected() && m_role == QStringLiteral("left") && m_port.write("record\n") != 7) {
+    if (m_port.isOpen() && m_role == QStringLiteral("left") && m_port.write("record\n") != 7) {
         m_error = tr("无法发送录制命令");
         emit changed();
     }
@@ -427,7 +431,29 @@ void GlovePort::parseLine(QByteArray line)
             && parts[5] == "1")
             applyFrame(scheduled, seq, mask, parts[7] == "1", dropped);
     } else {
-        const auto message = QString::fromUtf8(line);
+        static const QRegularExpression ansi(QStringLiteral(R"(\x1b\[[0-9;]*m)"));
+        const auto message = QString::fromUtf8(line).remove(ansi);
+        if (line.startsWith("[TEST]")) {
+            const auto parts = message.mid(6).split(',');
+            static const QRegularExpression id(QStringLiteral("^[0-9a-fA-F]{16}$"));
+            if (!id.match(parts.value(1)).hasMatch()) return;
+            QVariantMap event{{"session", parts[1]}};
+            if (parts[0] == "START") {
+                m_speechSession.clear();
+                emit eventReceived("start", event);
+            } else if (parts[0] == "PLAYING" && parts.size() == 3) {
+                event.insert("return_to_board_ms", parts[2]);
+                emit eventReceived("playing", event);
+            } else if (parts[0] == "DONE" && parts.size() == 7) {
+                event.insert("status", parts[2]);
+                event.insert("stop_to_pcm_ms", parts[3]);
+                event.insert("tts_first_pcm_ms", parts[4]);
+                event.insert("tts_synthesis_ms", parts[5]);
+                event.insert("tts_playback_ms", parts[6]);
+                emit eventReceived("testDone", event);
+            }
+            return;
+        }
         const auto data = fields(message);
         if (line.contains("SENSOR_STATUS") && data.value(QStringLiteral("role")).toString() == m_role) {
             bool ok;
@@ -454,6 +480,7 @@ void GlovePort::parseLine(QByteArray line)
         } else if (line.contains("WIFI_SAVED_CONFIG")) {
             m_wifi = tr("已载入 Wi-Fi 配置");
         } else if (line.startsWith("[CAPTURE_START]") || line.contains("收到左手录制指令：开始")) {
+            m_speechSession.clear();
             m_capture = tr("采集中");
             if (line.startsWith("[CAPTURE_START]"))
                 emit eventReceived(QStringLiteral("start"), {{QStringLiteral("session"),
@@ -465,13 +492,24 @@ void GlovePort::parseLine(QByteArray line)
         } else if (line.contains("Right glove not reachable")) {
             m_capture = tr("右手未同步");
         } else if (line.contains("MODEL_TEXT ")) {
+            m_speechSession = data.value("session").toString();
             m_capture = tr("识别完成");
             emit eventReceived(QStringLiteral("text"), data);
+        } else if (line.contains("LOCAL_TTS_DONE ") && !m_speechSession.isEmpty()) {
+            // This log has no session id. Only accept it between MODEL_TEXT and MODEL_DONE.
+            QVariantMap speech{{"session", m_speechSession}};
+            m_speechSession.clear();
+            for (const auto &key : {"first_pcm_ms", "synthesis_ms", "playback_ms"})
+                if (data.contains(key) && (QString::fromLatin1(key) != "first_pcm_ms" || data.value("samples").toInt() > 0))
+                    speech.insert(QStringLiteral("tts_") + key, data.value(key));
+            emit eventReceived("audio", speech);
         } else if (line.contains("MODEL_DONE ")) {
+            m_speechSession.clear();
             m_capture = data.value(QStringLiteral("status")).toString() == QStringLiteral("ESP_OK")
                 ? tr("本轮完成") : tr("本轮失败");
             emit eventReceived(QStringLiteral("done"), data);
         } else if (line.contains("MODEL_ERROR ")) {
+            m_speechSession.clear();
             m_capture = tr("识别失败");
             emit eventReceived(QStringLiteral("error"), data);
         } else if (line.contains("MODEL_SUBMIT ")) {
@@ -510,12 +548,12 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
         m_jitter += 0.08 * (variation - m_jitter);
     } else if (m_lastScheduled >= 0) {
         m_sensors = {};
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
         restoreCalibration();
 #endif
         m_calibrationFrames = 0;
     }
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
     if (m_lastReceipt >= 0 && !fresh()) {
         for (auto &sensor : m_sensors) {
             sensor.attitudeReady = false;
@@ -633,7 +671,7 @@ void GlovePort::applyFrame(qint64 scheduled, quint32 sequence, int mask, bool ma
             if (sensor.bias.length() > 10)
                 largeBias.append(QStringLiteral("IMU%1").arg(i));
         }
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WIN)
         if (rejected.size() < qsizetype(m_sensors.size()))
             saveCalibration();
 #endif
