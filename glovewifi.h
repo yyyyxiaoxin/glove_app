@@ -48,6 +48,7 @@ public:
     QString appVersion() const;
     QVariantMap cloud() const;
     int speakerVolume() const { return m_volumeAt>=0 && m_clock.elapsed()-m_volumeAt<3500 ? m_volume : -1; }
+    Q_INVOKABLE void localSpeech(int command);
     Q_INVOKABLE void setVoice(int voice);
     Q_INVOKABLE void pressDemoKey(int key);
     Q_INVOKABLE void setSpeakerVolume(int percent);

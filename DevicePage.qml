@@ -471,7 +471,7 @@ ColumnLayout {
                                     color: modeCard.live ? "#19252c" : "#88939e"
                                     text: !modeCard.live ? "—" : [modeCard.stateData.translate ? "中英翻译" : "手语识别",
                                         modeCard.stateData.sentence ? "长句" : "单词",
-                                        modeCard.stateData.voice ? "ESP 本地" : "千夏"][metric.index]
+                                        modeCard.stateData.voice ? (modeCard.stateData.timbre === undefined ? "ESP 本地" : modeCard.stateData.timbre ? "本地小乐" : "本地小新") : "千夏"][metric.index]
                                 }
                             }
                         }

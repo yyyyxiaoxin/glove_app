@@ -592,6 +592,12 @@ void GloveWifi::setSpeakerVolume(int percent)
     m_socket.writeDatagram(packet,QHostAddress(m_addresses[0]),m_volumePort);
 }
 
+void GloveWifi::localSpeech(int command)
+{
+    if (speakerVolume()<0 || command<0 || command>9 || m_sessions[0].size()!=16) return;
+    m_socket.writeDatagram(QByteArray("GVP1")+m_sessions[0]+char(command),QHostAddress(m_addresses[0]),m_volumePort);
+}
+
 void GloveWifi::setVoice(int voice)
 {
     if (speakerVolume()<0 || voice<0 || voice>1 || m_sessions[0].size()!=16) return;

@@ -235,6 +235,62 @@ Popup {
                             text: "本地音色支持中文，英文译文自动使用千夏。录制和播报结束后可切换。"
                         }
                     }
+                    GloveCard {
+                        id: speechCard
+                        Layout.fillWidth: true
+                        visible: popup.feature === 1 && !popup.glass
+                        title: "本地中文播报"
+                        showDot: false
+                        readonly property var dataMap: popup.wifi.cloud
+                        readonly property bool available: !!dataMap.fresh && dataMap.speed !== undefined && !dataMap.busy && popup.wifi.speakerVolume >= 0
+                        MobileSegments {
+                            Layout.fillWidth: true
+                            labels: ["小新", "小乐"]
+                            enabled: speechCard.available && !!speechCard.dataMap.dual
+                            opacity: enabled ? 1 : 0.55
+                            currentIndex: speechCard.dataMap.timbre ?? 0
+                            onActivated: index => popup.wifi.localSpeech(index)
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            color: "#40584e"
+                            text: "语速    0 最慢 · 2 默认 · 5 最快"
+                        }
+                        MobileSegments {
+                            Layout.fillWidth: true
+                            labels: ["0","1","2","3","4","5"]
+                            enabled: speechCard.available
+                            opacity: enabled ? 1 : 0.55
+                            currentIndex: speechCard.dataMap.speed ?? 2
+                            onActivated: index => popup.wifi.localSpeech(2+index)
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Repeater {
+                                model: ["试听小新","试听小乐"]
+                                delegate: Button {
+                                    required property int index
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    implicitHeight: 44
+                                    text: modelData
+                                    enabled: speechCard.available && popup.wifi.speakerVolume>0
+                                             && (index === 0 || !!speechCard.dataMap.dual)
+                                    onClicked: popup.wifi.localSpeech(8+index)
+                                }
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            color: "#50695f"
+                            text: !speechCard.dataMap.fresh ? "等待左手连接"
+                                : speechCard.dataMap.speed === undefined ? "请更新左手固件以调节本地语音"
+                                : !speechCard.dataMap.dual ? "小乐语音包未加载，请检查左手语音分区"
+                                : popup.wifi.speakerVolume === 0 ? "左手已静音，调高音量后可试听"
+                                : "两种音色朗读同一句话。试听不改变已选音色，设置由左手保存。"
+                        }
+                    }
                 }
             }
         }
