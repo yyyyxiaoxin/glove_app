@@ -26,10 +26,18 @@ View3D {
             : Qt.vector3d(rig.x, 0.055, 0)
     }
 
+    readonly property quaternion viewRotation: cameraNode.sceneRotation.conjugated()
+    Texture {
+        id: studio
+        source: scene.mobileLighting ? "assets/device/studio.hdr" : ""
+        mappingMode: Texture.LightProbe
+    }
     camera: cameraNode
     environment: SceneEnvironment {
         backgroundMode: SceneEnvironment.Transparent
-        antialiasingMode: scene.mobileLighting ? SceneEnvironment.NoAA : SceneEnvironment.MSAA
+        lightProbe: scene.mobileLighting ? studio : null
+        probeExposure: 0.62
+        antialiasingMode: SceneEnvironment.MSAA
         antialiasingQuality: SceneEnvironment.Medium
     }
 
@@ -72,19 +80,26 @@ View3D {
         }
         DirectionalLight {
             visible: scene.mobileLighting
-            eulerRotation: Qt.vector3d(-20, -18, 0)
-            brightness: 0.92
+            eulerRotation: Qt.vector3d(-33, -32, 0)
+            brightness: 1.24
+            castsShadow: scene.mobileLighting
+            shadowMapFar: 0.75
+            shadowMapQuality: Light.ShadowMapQualityMedium
+            shadowBias: 0.001
+            shadowFactor: 63
+            softShadowQuality: Light.PCF8
+            pcfFactor: 1.5
         }
         DirectionalLight {
             visible: scene.mobileLighting
             eulerRotation: Qt.vector3d(24, 150, 0)
-            brightness: 0.44
+            brightness: 0.72
         }
     }
     DirectionalLight {
         eulerRotation: Qt.vector3d(-35, -30, 0)
-        ambientColor: scene.mobileLighting ? "#636363" : "#a6b8ba"
-        brightness: scene.mobileLighting ? 0.38 : 1.35
+        ambientColor: scene.mobileLighting ? "#383838" : "#a6b8ba"
+        brightness: scene.mobileLighting ? 0.22 : 1.35
     }
     DirectionalLight {
         visible: !scene.mobileLighting

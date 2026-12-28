@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 GloveCard {
+    showDot: false
     id: panel
     required property GloveProvisioning provision
     property bool glass: false
@@ -99,7 +100,7 @@ GloveCard {
                 placeholderText: qsTr("热点名称")
                 color: "#203832"
                 placeholderTextColor: "#65756e"
-                background: Rectangle { color: "#f0f5f3"; radius: 12 }
+                background: Rectangle { color: "#f2f4f9"; radius: 12 }
                 onEditingFinished: {
                     if (activeFocus)
                         return
@@ -119,7 +120,7 @@ GloveCard {
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                 color: "#203832"
                 placeholderTextColor: "#65756e"
-                background: Rectangle { color: "#f0f5f3"; radius: 12 }
+                background: Rectangle { color: "#f2f4f9"; radius: 12 }
             }
             CheckBox { id: remember; text: qsTr("记住此 Wi-Fi 密码") }
             MobileButton {

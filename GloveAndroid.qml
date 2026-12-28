@@ -16,9 +16,10 @@ ApplicationWindow {
     palette.windowText: "#193832"
     palette.text: "#193832"
     palette.base: "#f0f6f4"
-    palette.highlight: "#207b6d"
+    palette.highlight: "#505ebb"
     palette.highlightedText: "white"
     property int currentPage: 1
+    readonly property int scrollClearance: 92 // Dock height, bottom inset and content margins
     signal switchGloveMode()
     property int queuedAction: 0
     function gloveAction(action) {
@@ -32,10 +33,8 @@ ApplicationWindow {
         if (action === 3) pages.pushItem(calibrationScreen)
         else switchGloveMode()
     }
-    property int resetSequence: 0
     property bool pendingUpdate: false
     readonly property var titles: [qsTr("采集分析"), qsTr("设备"), qsTr("设置")]
-    readonly property color tint: Qt.hsla(appPreferences.hue, 0.43, 0.89, 1)
 
     function showPendingUpdate() {
         if (pendingUpdate && !splash.visible && !featurePopup.visible) {
@@ -47,9 +46,9 @@ ApplicationWindow {
     Settings {
         id: appPreferences
         category: "AndroidPreview"
-        property real hue: 0.45
-        property int modelMode: 0
         property string deviceCardOrder: "0,1"
+        property string gloveRows: "status,features,data"
+        property string glassRows: "features,glass"
     }
     GlovePort { id: leftReceiver; role: "left" }
     GlovePort { id: rightReceiver; role: "right" }
@@ -149,7 +148,8 @@ ApplicationWindow {
                     onClicked: mainMenu.visible ? mainMenu.close() : mainMenu.open()
                     background: Rectangle {
                         radius: 14
-                        color: menuButton.down || mainMenu.visible ? "#dce0e3" : "transparent"
+                        color: menuButton.down || mainMenu.visible ? "#dce0e3" : window.color
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
                     contentItem: Item {
                         Grid {
@@ -164,6 +164,10 @@ ApplicationWindow {
                     }
                     Menu {
                         id: mainMenu
+                        onAboutToShow: currentIndex = -1
+                        onClosed: currentIndex = -1
+                        exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 120 } }
+                        enter: Transition { NumberAnimation { property: "opacity"; to: 1; duration: 120 } }
                         x: menuButton.width - width
                         y: menuButton.height
                         width: 160
@@ -191,35 +195,15 @@ ApplicationWindow {
                             }
                             background: Rectangle {
                                 radius: 10
-                                color: calibrationEntry.highlighted || calibrationEntry.down ? "#eff1f3" : "transparent"
+                                color: calibrationEntry.down || (calibrationEntry.visualFocus && mainMenu.currentIndex === 0)
+                                    ? "#dce0e3" : "white"
+                                Behavior on color { ColorAnimation { duration: 100 } }
                             }
                             onTriggered: {
                                 mainMenu.close()
                                 if (pages.depth === 1 && !pages.busy)
                                     Qt.callLater(() => pages.pushItem(calibrationScreen))
                             }
-                        }
-                    }
-                }
-            }
-            footer: ToolBar {
-                implicitHeight: 65
-                background: Rectangle { color: window.color }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 8
-                    Repeater {
-                        model: window.titles
-                        delegate: MobileNavButton {
-                            required property int index
-                            required property string modelData
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            text: modelData
-                            iconIndex: index
-                            selection: Math.max(0, 1 - Math.abs(index - tabs.pagePosition))
-                            onClicked: if (!pageDrag.active) tabs.goTo(index)
                         }
                     }
                 }
@@ -253,6 +237,7 @@ ApplicationWindow {
                     easing.type: Easing.OutCubic
                 }
                 Row {
+                    id: strip
                     x: -tabs.pagePosition * tabs.width
                     Repeater {
                         id: screens
@@ -267,7 +252,7 @@ ApplicationWindow {
                 }
                 DragHandler {
                     id: pageDrag
-                    // 0 waits for direction, 1 changes tabs, 2 changes the device overview.
+                    // 0 waits for direction, 1 swipes pages, 2 swipes the overview, 3 scrubs the dock.
                     property int gesture: 0
                     property var overview: null
                     target: null
@@ -278,10 +263,14 @@ ApplicationWindow {
                     onActiveChanged: {
                         if (active) {
                             const screen = screens.itemAt(window.currentPage)?.item
-                            overview = screen?.ownsOverviewSwipe?.(tabs, centroid.pressPosition) ? screen : null
-                            gesture = overview ? 0 : 1
+                            const onDock = dock.contains(dock.mapFromItem(tabs, centroid.pressPosition))
+                            overview = !onDock && screen?.ownsOverviewSwipe?.(tabs, centroid.pressPosition) ? screen : null
+                            gesture = onDock ? 3 : overview ? 0 : 1
                             snap.stop()
                             tabs.dragStart = tabs.pagePosition
+                        } else if (gesture === 3) {
+                            gesture = 0
+                            tabs.goTo(Math.round(tabs.pagePosition))
                         } else if (gesture === 1) {
                             gesture = 0
                             const offset = tabs.pagePosition - tabs.dragStart
@@ -297,9 +286,13 @@ ApplicationWindow {
                             overview.finishOverviewSwipe(true)
                     }
                     onActiveTranslationChanged: if (active && tabs.width > 0) {
+                        if (gesture === 3) {
+                            tabs.pagePosition = dock.indexAt(dock.mapFromItem(tabs, centroid.position))
+                            return
+                        }
                         const dx = activeTranslation.x
                         if (gesture === 0 && dx !== 0)
-                            gesture = overview.overviewSection === 0 && dx > 0 ? 1 : 2
+                            gesture = overview.swipeToPage(dx) ? 1 : 2
                         if (gesture === 2) {
                             overview.moveOverviewSwipe(dx)
                             return
@@ -307,12 +300,41 @@ ApplicationWindow {
                         if (gesture !== 1)
                             return
                         const origin = Math.round(tabs.dragStart)
-                        const offset = overview ? Math.max(0, dx) : dx
+                        const offset = !overview ? dx : origin === 0 ? Math.min(0, dx) : Math.max(0, dx)
                         tabs.pagePosition = Math.max(Math.max(0, origin - 1),
                             Math.min(Math.min(2, origin + 1), tabs.dragStart - offset / tabs.width))
                     }
                 }
+                FloatingDock {
+                    id: dock
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 12
+                    width: Math.min(420, parent.width - 40)
+                    backdrop: strip
+                    position: tabs.pagePosition
+                    labels: window.titles
+                    onSelected: index => { if (!pageDrag.active) tabs.goTo(index) }
+                }
             }
+        }
+    }
+    Component {
+        id: historyScreen
+        CaptureHistory {
+            wifi: receiver
+            surfaceColor: window.color
+            onBack: if (!pages.busy) pages.popCurrentItem()
+            onInspect: record => {
+                if (!pages.busy) pages.pushItem(sessionScreen, { record: record })
+            }
+        }
+    }
+    Component {
+        id: sessionScreen
+        CaptureDetails {
+            surfaceColor: window.color
+            onBack: if (!pages.busy) pages.popCurrentItem()
         }
     }
     Component {
@@ -321,14 +343,25 @@ ApplicationWindow {
             id: scroll
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            readonly property bool blocksPageSwipe: captureContent.inspecting
+            function ownsOverviewSwipe(source, position) {
+                return captureContent.belowSelector(source, position)
+            }
+            function swipeToPage(dx) { return captureContent.viewIndex === 1 && dx < 0 }
+            function moveOverviewSwipe(delta) { captureContent.dragSection(delta) }
+            function finishOverviewSwipe(cancelled) { captureContent.finishSectionDrag(cancelled) }
             CapturePage {
                 id: captureContent
                 x: 14; y: 12
                 width: Math.min(760, scroll.availableWidth - 28)
                 height: implicitHeight
                 wifi: receiver
+                onOpenHistory: {
+                    if (!pages.busy && pages.depth === 1)
+                        pages.pushItem(historyScreen)
+                }
             }
-            contentHeight: captureContent.height + 24
+            contentHeight: captureContent.height + window.scrollClearance
         }
     }
     Component {
@@ -336,7 +369,7 @@ ApplicationWindow {
         ScrollView {
             id: scroll
             readonly property bool blocksPageSwipe: deviceContent.blocksPageSwipe
-            readonly property int overviewSection: deviceContent.section
+            function swipeToPage(dx) { return deviceContent.section === 0 && dx > 0 }
             function toggleMode() {
                 deviceContent.glass = false
                 deviceContent.selectSection(1 - deviceContent.section)
@@ -357,8 +390,15 @@ ApplicationWindow {
                 leftGlove: leftReceiver
                 rightGlove: rightReceiver
                 wifi: receiver
-                tint: window.tint
-                modelMode: appPreferences.modelMode
+                tint: "#89a0ce"
+                modelMode: 0
+                viewport: scroll.contentItem as Flickable
+                rowOrder: glass ? appPreferences.glassRows : appPreferences.gloveRows
+                onRowOrderCommitted: order => {
+                    if (glass) appPreferences.glassRows = order
+                    else appPreferences.gloveRows = order
+                    appPreferences.sync()
+                }
                 cardOrder: appPreferences.deviceCardOrder
                 onCardOrderCommitted: order => {
                     appPreferences.deviceCardOrder = order
@@ -376,7 +416,7 @@ ApplicationWindow {
                         flick.contentY = flick.originY
                 }
             }
-            contentHeight: deviceContent.height + 24
+            contentHeight: deviceContent.height + window.scrollClearance
             Binding {
                 target: scroll.contentItem as Flickable
                 property: "interactive"
@@ -390,16 +430,15 @@ ApplicationWindow {
             id: scroll
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            readonly property bool blocksPageSwipe: settingsContent.interacting
             ControlPanel {
                 id: settingsContent
                 x: 14; y: 12
                 width: Math.min(760, scroll.availableWidth - 28)
                 height: implicitHeight
                 wifi: receiver
-                preferences: appPreferences
-                onResetView: ++window.resetSequence
             }
-            contentHeight: settingsContent.height + 24
+            contentHeight: settingsContent.height + window.scrollClearance
         }
     }
     GloveSplash {
@@ -434,10 +473,9 @@ ApplicationWindow {
             Label { text: receiver.updateStatus; font.pixelSize: 21; font.bold: true }
             RowLayout {
                 Layout.fillWidth: true
-                MobileButton { Layout.fillWidth: true; text: qsTr("稍后"); onClicked: updatePopup.close() }
-                MobileButton {
+                HistoryAction { Layout.fillWidth: true; text: qsTr("稍后"); onClicked: updatePopup.close() }
+                HistoryAction {
                     Layout.fillWidth: true
-                    primary: true
                     text: qsTr("下载")
                     onClicked: { Qt.openUrlExternally(receiver.updateUrl); updatePopup.close() }
                 }

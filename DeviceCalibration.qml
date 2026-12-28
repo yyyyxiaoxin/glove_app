@@ -28,6 +28,7 @@ Page {
         contentHeight: card.height + 24
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         GloveCard {
+            showDot: false
             id: card
             width: Math.min(640, scroll.availableWidth - 24)
             x: (scroll.availableWidth - width) / 2
@@ -55,8 +56,8 @@ Page {
                             }
                             Label {
                                 text: calibration.metrics.calibrating ? qsTr("采样中…")
-                                    : qsTr("归零 %1/11  ·  对齐 %2/11")
-                                        .arg(calibration.metrics.calibrated).arg(calibration.metrics.aligned)
+                                    : qsTr("归零 %1/11")
+                                        .arg(calibration.metrics.calibrated)
                                 color: page.muted
                                 font.pixelSize: 12
                             }
@@ -69,14 +70,6 @@ Page {
                                 text: qsTr("张手归零")
                                 enabled: calibration.metrics.streaming && !calibration.metrics.calibrating
                                 onClicked: calibration.modelData.calibrate()
-                            }
-                            MobileButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 40
-                                text: qsTr("抬指对齐")
-                                enabled: calibration.metrics.streaming && !calibration.metrics.calibrating
-                                         && calibration.metrics.calibrated > 0
-                                onClicked: calibration.modelData.calibrateAxes()
                             }
                         }
                         Label {

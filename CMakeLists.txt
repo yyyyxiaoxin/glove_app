@@ -75,10 +75,13 @@ elseif(ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS Network)
     list(APPEND glove_qml GloveAndroid.qml Hand3DView.qml ControlPanel.qml
         MobileButton.qml ProvisionPanel.qml DevicePage.qml CapturePage.qml ButtonControlPanel.qml
+        CaptureHistory.qml CaptureDetails.qml CaptureSessions.js
+        TimingBreakdown.qml RecognitionWords.qml HistoryAction.qml
+        FloatingDock.qml GlassSelector.qml LatencyChart.qml
         MobileNavButton.qml MobileSegments.qml ImuDetails.qml DetailHeader.qml DeviceCalibration.qml
         DeviceFeatureIcon.qml DeviceFeaturePopup.qml GloveSplash.qml)
     list(APPEND glove_sources glovewifi.cpp glovewifi.h gloveprovisioning.cpp gloveprovisioning.h)
-    list(APPEND glove_meshes assets/device/glove-pair.png assets/device/glass-controller.png)
+    list(APPEND glove_meshes assets/device/glove-pair.png assets/device/glass-controller.png assets/device/studio.hdr)
     list(APPEND glove_meshes android/res/mipmap-xxxhdpi/ic_launcher.png)
     target_link_libraries(appfirst_try PRIVATE Qt6::Network)
 endif()

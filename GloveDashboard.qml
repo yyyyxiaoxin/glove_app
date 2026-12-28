@@ -389,7 +389,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     text: lockLeftWrist.checked
                         ? window.leftFingerTestStatus
-                        : qsTr("拖动旋转 · 滚轮缩放 · 双击复位　　① 手背朝上、手指朝屏幕平放，点「张手归零」。② 手指和手掌保持伸直，绕手腕抬起指尖约 45°，点「抬指对齐」。每步静止约 3 秒。")
+                        : qsTr("拖动旋转 · 滚轮缩放 · 双击复位　　手背朝上平放，点「张手归零」并静止约 3 秒。")
                     color: window.muted
                 }
             }

@@ -5,32 +5,24 @@ Button {
     id: control
     required property int iconIndex
     required property real selection
-    readonly property color accent: ["#247c70", "#5d65a9", "#ad642b"][iconIndex]
-    implicitHeight: 58
+    readonly property color accent: "#086f62"
+    implicitHeight: 56
     padding: 0
     topPadding: 7
-    background: Item {
-        clip: true
-        Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: control.selection * parent.height
-            radius: 16
-            color: "#e3e7e9"
-        }
-    }
+    background: null
+    Accessible.checkable: true
+    Accessible.checked: selection > 0.5
     contentItem: Column {
-        spacing: 3
+        spacing: 1
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 26; height: 26
-            scale: control.down ? 0.83 : 1
+            scale: control.down ? 0.78 : 0.87 + 0.05 * control.selection
             Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
             Canvas {
                 id: glyph
                 anchors.fill: parent
-                property color neutral: "#767f87"
+                property color neutral: "#596568"
                 property color ink: Qt.rgba(neutral.r + (control.accent.r - neutral.r) * control.selection,
                                             neutral.g + (control.accent.g - neutral.g) * control.selection,
                                             neutral.b + (control.accent.b - neutral.b) * control.selection, 1)
@@ -72,7 +64,7 @@ Button {
             anchors.horizontalCenter: parent.horizontalCenter
             text: control.text
             color: glyph.ink
-            font.pixelSize: 12
+            font.pixelSize: 11
             font.weight: Font.DemiBold
         }
     }

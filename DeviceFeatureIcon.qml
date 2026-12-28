@@ -6,7 +6,7 @@ Rectangle {
     implicitWidth: 42
     implicitHeight: 42
     radius: 14
-    color: feature === 0 ? "#e5eefb" : "#e5f3ed"
+    color: feature === 0 ? "#e5eefb" : "#eceafb"
 
     Canvas {
         anchors.centerIn: parent
@@ -15,7 +15,7 @@ Rectangle {
         onPaint: {
             const ctx = getContext("2d")
             ctx.clearRect(0, 0, width, height)
-            ctx.strokeStyle = icon.feature === 0 ? "#375f9a" : "#246b55"
+            ctx.strokeStyle = icon.feature === 0 ? "#375f9a" : "#584da2"
             ctx.lineWidth = 1.6
             ctx.lineCap = "round"
             ctx.lineJoin = "round"

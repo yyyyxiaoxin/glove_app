@@ -209,6 +209,7 @@ void GloveWifi::refreshListener()
     m_pending = {};
     m_addresses = {};
     m_sessions = {};
+    m_volumeAt=-1;
     m_previousSessions = {};
     m_lastSeen = {{-1, -1}};
     m_batterySeen = {{-1, -1}};
@@ -395,17 +396,38 @@ void GloveWifi::readCloud(const QByteArray &payload, const QString &address)
     }
 #endif
     bool newTranslation = false;
-    if (!session.isEmpty() && !result.value(QStringLiteral("text")).toString().isEmpty()) {
+    bool historyUpdated = false;
+    if (!session.isEmpty() && !result.isEmpty()
+        && (!result.contains("session") || result.value("session") == session)) {
         result.insert(QStringLiteral("session"), session);
         auto previous = std::find_if(m_history.begin(), m_history.end(), [&session](const QVariant &item) {
             return item.toMap().value(QStringLiteral("session")).toString() == session;
         });
-        if (previous == m_history.end()) {
+        if (previous == m_history.end() && !result.value("text").toString().trimmed().isEmpty()) {
             result.insert(QStringLiteral("received"), QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
             m_history.prepend(result);
-            QSettings().setValue(QStringLiteral("cloud/history"), m_history);
             newTranslation = true;
+        } else if (previous != m_history.end()) {
+            // Playback measurements may arrive after the text for this session.
+            auto saved = previous->toMap();
+            auto timing = saved.value("timing").toMap();
+            const auto update = result.value("timing").toMap();
+            for (auto it = update.cbegin(); it != update.cend(); ++it) {
+                if (it.value().toDouble() >= 0 && !it.value().isNull())
+                    timing.insert(it.key(), it.value());
+            }
+            if (!timing.isEmpty()) saved.insert("timing", timing);
+            for (const auto &key : {"latency_ms", "selected_words", "word_confidences", "word_alternatives", "voice_name", "source"}) {
+                if (result.contains(key) && !result.value(key).isNull() && !saved.contains(key))
+                    saved.insert(key, result.value(key));
+            }
+            if (saved != previous->toMap()) {
+                *previous = saved;
+                historyUpdated = true;
+            }
         }
+        if (newTranslation || historyUpdated)
+            QSettings().setValue(QStringLiteral("cloud/history"), m_history);
     }
     const auto phase = event.value(QStringLiteral("phase"));
     const auto ready = event.value(QStringLiteral("ready"));
@@ -423,7 +445,7 @@ void GloveWifi::readCloud(const QByteArray &payload, const QString &address)
         QSettings().setValue(QStringLiteral("cloud/linkHistory"), m_linkHistory);
         emit linkHistoryChanged();
     }
-    if (newTranslation)
+    if (newTranslation || historyUpdated)
         emit historyChanged();
     if (m_cloud != event) {
         m_cloud = event;
@@ -461,6 +483,15 @@ void GloveWifi::read()
     while (m_socket.hasPendingDatagrams()) {
         const auto datagram = m_socket.receiveDatagram(1400);
         const auto data = datagram.data();
+        if (data.startsWith("GVL1")) {
+            if(data.size()!=21 || quint8(data[20])>100 || data.mid(4,16)!=m_sessions[0]
+               || datagram.senderAddress().toString()!=m_addresses[0] || datagram.senderPort()<=0) continue;
+            m_volumePort=datagram.senderPort();
+            m_volumeAt=m_clock.elapsed();
+            m_volume=quint8(data[20]);
+            emit changed();
+            continue;
+        }
         if (data.startsWith("GBV1")) {
             if (data.size() != 23) continue;
             const int hand = quint8(data[4]);
@@ -521,6 +552,7 @@ void GloveWifi::read()
                 }
             }
             m_batterySeen[hand] = -1;
+            if(hand==0) m_volumeAt=-1;
             m_sessions[hand] = session;
         }
         m_lastSeen[hand] = m_clock.elapsed();
@@ -551,4 +583,22 @@ void GloveWifi::read()
         while (m_pending[hand].size() > maxPending)
             m_pending[hand].erase(m_pending[hand].begin());
     }
+}
+
+void GloveWifi::setSpeakerVolume(int percent)
+{
+    if(speakerVolume()<0 || percent<0 || percent>100 || m_sessions[0].size()!=16 || !listening()) return;
+    const QByteArray packet=QByteArray("GVS1")+m_sessions[0]+char(percent);
+    m_socket.writeDatagram(packet,QHostAddress(m_addresses[0]),m_volumePort);
+}
+
+void GloveWifi::setVoice(int voice)
+{
+    if (speakerVolume()<0 || voice<0 || voice>1 || m_sessions[0].size()!=16) return;
+    m_socket.writeDatagram(QByteArray("GVT1")+m_sessions[0]+char(voice),QHostAddress(m_addresses[0]),m_volumePort);
+}
+void GloveWifi::pressDemoKey(int key)
+{
+    if (speakerVolume()<0 || key<4 || key>6 || m_sessions[0].size()!=16) return;
+    m_socket.writeDatagram(QByteArray("GVK1")+m_sessions[0]+char(key),QHostAddress(m_addresses[0]),m_volumePort);
 }

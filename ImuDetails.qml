@@ -37,7 +37,7 @@ Page {
     readonly property color muted: "#526963"
     readonly property var seriesColors: ["#11704c", "#694ba8"]
     readonly property var seriesSoftColors: ["#a8d8b9", "#cabbe8"]
-    readonly property color green: "#147557"
+    readonly property color accent: "#505ebb"
     readonly property var handNames: [qsTr("左手"), qsTr("右手")]
     property var frames: [[], []]
     readonly property var statuses: [leftGlove.status, rightGlove.status]
@@ -153,7 +153,7 @@ Page {
                                     Label {
                                         Layout.fillWidth: true
                                         text: readout.modelData
-                                        color: page.green
+                                        color: page.accent
                                         font.bold: true
                                     }
                                     RowLayout {
@@ -302,7 +302,7 @@ Page {
                                     width: parent.width
                                     height: plot.rowHeight
                                     y: page.selectedChannel * height
-                                    color: "#edf7f0"
+                                    color: "#f1f3fa"
                                     radius: 7
                                     Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                 }
@@ -313,7 +313,7 @@ Page {
                                     width: 2
                                     height: plot.height - plot.rowHeight
                                     radius: 1
-                                    color: "#d9e6de"
+                                    color: "#dee2ee"
                                 }
 
                                 Repeater {
@@ -391,7 +391,7 @@ Page {
                                     Rectangle {
                                         anchors.fill: parent
                                         anchors.topMargin: 2
-                                        color: "#d1e4d9"
+                                        color: "#d8def1"
                                         radius: 9
                                     }
                                     Rectangle {
@@ -399,7 +399,7 @@ Page {
                                         anchors.bottomMargin: 2
                                         radius: 9
                                         color: "white"
-                                        border.color: "#bed7ca"
+                                        border.color: "#c0c9e8"
                                     }
                                 }
 
@@ -495,6 +495,7 @@ Page {
             contentHeight: axisCard.height + 24
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             GloveCard {
+                showDot: false
                 title: qsTr("全部轴数据")
                 id: axisCard
                 x: (axisScroll.availableWidth - width) / 2
@@ -553,7 +554,7 @@ Page {
                                     Layout.preferredWidth: axis >= 0 ? 1 : 40
                                     horizontalAlignment: axis >= 0 ? Text.AlignRight : Text.AlignLeft
                                     text: axis < 0 ? "IMU" + channel : page.formatAxis(reading?.values[axis])
-                                    color: axis < 0 ? page.green : page.ink
+                                    color: axis < 0 ? page.accent : page.ink
                                     font.weight: axis < 0 ? Font.DemiBold : Font.Normal
                                     font.pixelSize: 11
                                     fontSizeMode: Text.HorizontalFit
@@ -631,7 +632,7 @@ Page {
                 onClicked: page.showView(index)
                 background: Rectangle {
                     radius: 10
-                    color: viewButton.checked || viewButton.down ? "#e3eeea" : "transparent"
+                    color: viewButton.checked || viewButton.down ? "#e3e7f8" : "transparent"
                 }
                 contentItem: Item {
                     Row {
@@ -646,7 +647,7 @@ Page {
                                 width: 3
                                 height: modelData
                                 radius: 1.5
-                                color: page.green
+                                color: page.accent
                             }
                         }
                     }
@@ -656,7 +657,7 @@ Page {
                         visible: viewButton.index === 1
                         Repeater {
                             model: 3
-                            delegate: Rectangle { width: 16; height: 2; radius: 1; color: page.green }
+                            delegate: Rectangle { width: 16; height: 2; radius: 1; color: page.accent }
                         }
                     }
                 }

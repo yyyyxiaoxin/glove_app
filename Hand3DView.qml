@@ -6,7 +6,6 @@ Rectangle {
     required property GlovePort leftGlove
     required property GlovePort rightGlove
     required property int viewMode
-    property color tint: "#e0f4ee"
     property real magnification: 1
     property real yaw: -18
     property real pitch: -12
@@ -16,10 +15,7 @@ Rectangle {
     signal overviewSwipeMoved(real delta)
     signal overviewSwipeFinished(bool cancelled)
     radius: 23
-    gradient: Gradient {
-        GradientStop { position: 0; color: "#f7fffd" }
-        GradientStop { position: 1; color: root.tint; Behavior on color { ColorAnimation { duration: 320 } } }
-    }
+    color: "#e6e9ef"
     function reset() {
         yaw = -18
         pitch = -12
@@ -54,6 +50,47 @@ Rectangle {
         text: root.viewMode === 1 ? qsTr("左手") : qsTr("右手")
         color: "#24544d"
         font.weight: Font.DemiBold
+    }
+    Item {
+        id: axes
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.margins: 9
+        width: 78; height: width
+        Repeater {
+            model: [Qt.vector3d(1, 0, 0), Qt.vector3d(0, 1, 0), Qt.vector3d(0, 0, 1)]
+            delegate: Item {
+                id: axis
+                required property int index
+                required property vector3d modelData
+                readonly property vector3d direction: scene.viewRotation.times(modelData)
+                readonly property color ink: ["#ff635e", "#60e695", "#60aaff"][index]
+                x: axes.width / 2
+                y: axes.height / 2
+                z: direction.z
+                Rectangle {
+                    height: 2.5; radius: 1.25
+                    width: 26 * Math.hypot(axis.direction.x, axis.direction.y)
+                    y: -height / 2
+                    color: axis.ink
+                    transformOrigin: Item.Left
+                    rotation: Math.atan2(-axis.direction.y, axis.direction.x) * 180 / Math.PI
+                }
+                Rectangle {
+                    width: 16; height: 16; radius: 8
+                    x: axis.direction.x * 29 - radius
+                    y: -axis.direction.y * 29 - radius
+                    color: axis.ink
+                    Text {
+                        anchors.centerIn: parent
+                        text: "XYZ"[axis.index]
+                        color: "#172233"
+                        font.bold: true
+                        font.pixelSize: 11
+                    }
+                }
+            }
+        }
     }
     PointHandler { id: modelTouch }
     DragHandler {

@@ -39,11 +39,6 @@ GloveCard {
             enabled: panel.values.streaming && !panel.values.calibrating
             onClicked: panel.glove.calibrate()
         }
-        Button {
-            text: qsTr("抬指对齐")
-            enabled: panel.values.streaming && !panel.values.calibrating && panel.values.calibrated > 0
-            onClicked: panel.glove.calibrateAxes()
-        }
     }
 
     GridLayout {
@@ -88,7 +83,6 @@ GloveCard {
         Layout.fillWidth: true
         text: (panel.showSerialDetails ? qsTr("采集") + "  " + panel.values.capture + "   ·   " : "")
               + qsTr("姿态校准") + " " + panel.values.calibrated + "/11"
-              + "   ·   " + qsTr("轴向对齐") + " " + panel.values.aligned + "/11"
               + (panel.values.streaming
                  ? "   ·   " + (panel.values.mag ? qsTr("磁场数据有效") : qsTr("磁场数据无效")) : "")
         color: "#56656d"

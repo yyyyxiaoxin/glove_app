@@ -26,6 +26,7 @@ class GloveWifi : public QObject
     Q_PROPERTY(QVariantMap cloud READ cloud NOTIFY changed)
     Q_PROPERTY(QVariantList history MEMBER m_history NOTIFY historyChanged)
     Q_PROPERTY(QVariantList linkHistory MEMBER m_linkHistory NOTIFY linkHistoryChanged)
+    Q_PROPERTY(int speakerVolume READ speakerVolume NOTIFY changed)
     Q_PROPERTY(bool buttonPending READ buttonPending NOTIFY changed)
     Q_PROPERTY(QString buttonStatus READ buttonStatus NOTIFY changed)
 
@@ -46,6 +47,10 @@ public:
     Q_INVOKABLE void setListening(bool enabled);
     QString appVersion() const;
     QVariantMap cloud() const;
+    int speakerVolume() const { return m_volumeAt>=0 && m_clock.elapsed()-m_volumeAt<3500 ? m_volume : -1; }
+    Q_INVOKABLE void setVoice(int voice);
+    Q_INVOKABLE void pressDemoKey(int key);
+    Q_INVOKABLE void setSpeakerVolume(int percent);
     bool buttonPending() const { return m_buttonRequest != 0; }
     QString buttonStatus() const { return m_buttonStatus; }
     Q_INVOKABLE void controlCapture(bool start);
@@ -87,6 +92,9 @@ private:
     std::array<qint64, 2> m_batterySeen{{-1, -1}};
     std::array<BatteryReading, 2> m_power{};
     BatteryReading m_glassPower;
+    int m_volume=-1;
+    qint64 m_volumeAt=-1;
+    quint16 m_volumePort=0;
     QElapsedTimer m_clock;
     QTimer m_refresh;
     qint64 m_lastPair = -1, m_lastSlot = -1;
