@@ -41,7 +41,8 @@ set_source_files_properties(importedcontent/meshes/meshes_0__mesh.mesh PROPERTIE
 )
 
 if(WIN32 OR ANDROID)
-    set(glove_qml GloveCard.qml GloveHandStatus.qml GloveScene.qml GloveRig.qml GloveBindings.js
+    set_source_files_properties(AppTheme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    set(glove_qml AppTheme.qml GloveCard.qml GloveHandStatus.qml GloveScene.qml GloveRig.qml GloveBindings.js
         importedcontent/imu_hands/qt/left/LeftHand.qml
         importedcontent/imu_hands/qt/right/RightHand.qml)
     set(glove_meshes
@@ -73,7 +74,7 @@ if(WIN32)
     target_link_libraries(appfirst_try PRIVATE Qt6::SerialPort Qt6::Network)
 elseif(ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS Network)
-    list(APPEND glove_qml GloveAndroid.qml Hand3DView.qml ControlPanel.qml
+    list(APPEND glove_qml GloveAndroid.qml ThemeButton.qml Hand3DView.qml ControlPanel.qml
         MobileButton.qml ProvisionPanel.qml DevicePage.qml CapturePage.qml ButtonControlPanel.qml
         CaptureHistory.qml CaptureDetails.qml CaptureSessions.js
         TimingBreakdown.qml RecognitionWords.qml HistoryAction.qml

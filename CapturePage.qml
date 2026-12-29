@@ -19,9 +19,9 @@ ColumnLayout {
     readonly property var records: wifi.history
     property int viewIndex: 0
     readonly property bool inspecting: views.interacting || latencyPlot.scrubbing
-    readonly property color ink: "#192535"
-    readonly property color muted: "#627085"
-    readonly property color accent: "#6959a7"
+    readonly property color ink: AppTheme.ink
+    readonly property color muted: AppTheme.muted
+    readonly property color accent: AppTheme.purple
     readonly property var timing: {
         let count = 0
         let total = 0
@@ -116,7 +116,7 @@ ColumnLayout {
                 Rectangle {
                     id: liveDot
                     implicitWidth: 9; implicitHeight: 9; radius: 5
-                    color: page.connected ? "#07986c" : "#87909a"
+                    color: page.connected ? "#07986c" : AppTheme.subtle
                     Behavior on color { ColorAnimation { duration: 280 } }
                     SequentialAnimation on opacity {
                         running: page.visible && page.waiting
@@ -129,7 +129,7 @@ ColumnLayout {
                 Label {
                     Layout.fillWidth: true
                     text: !page.cloud.fresh ? "等待手套连接" : page.ready ? "云端模型在线" : "手套已连接 · 模型未就绪"
-                    color: page.ready ? "#11664f" : "#394761"
+                    color: page.ready ? AppTheme.positive : AppTheme.ink
                     font.bold: true
                     font.pixelSize: 14
                     wrapMode: Text.Wrap
@@ -141,10 +141,10 @@ ColumnLayout {
                     horizontalPadding: 13
                     scale: down ? 0.95 : 1
                     Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-                    background: Rectangle { radius: height / 2; color: "#aaffffff"; border.color: "white" }
+                    background: Rectangle { radius: height / 2; color: AppTheme.dark ? AppTheme.raised : "#AAFFFFFF"; border.color: AppTheme.glassEdge }
                     contentItem: Label {
                         text: recordsButton.text
-                        color: "#4853a2"
+                        color: AppTheme.accent
                         font.pixelSize: 13
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -201,7 +201,7 @@ ColumnLayout {
                                 wrapMode: Text.Wrap
                                 font.pixelSize: 14
                                 font.weight: Font.DemiBold
-                                color: "#4359a7"
+                                color: AppTheme.accent
                                 text: modelData + " " + (Number.isFinite(confidence) && confidence >= 0 && confidence <= 1
                                     ? (100 * confidence).toFixed(1) + "%" : "—")
                             }
@@ -227,7 +227,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                color: page.cloud.error ? "#a3552b" : page.muted
+                color: page.cloud.error ? AppTheme.warning : page.muted
                 text: !page.cloud.fresh ? (page.shown.text ? "请让左手连接本机热点" : "连接后即可开始采集")
                     : page.cloud.error || (page.cloud.phase === "recording" ? "再次按下采集键结束"
                     : page.waiting ? "等待云端返回" : page.captureKeys ? "按左手 " + page.captureKeys + " 开始采集" : "在设备页设置采集键")
@@ -240,7 +240,7 @@ ColumnLayout {
         Layout.fillWidth: true
         labels: [qsTr("词语分析"), qsTr("时延趋势")]
         currentIndex: page.viewIndex
-        accent: page.viewIndex ? page.accent : "#4359b0"
+        accent: page.viewIndex ? page.accent : AppTheme.accent
         indicatorPosition: page.progress
         followGesture: page.dragging || settle.running
         onSelected: index => page.selectView(index)

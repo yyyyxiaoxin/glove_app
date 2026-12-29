@@ -11,13 +11,20 @@ ApplicationWindow {
     height: 800
     visible: true
     title: qsTr("双手姿态")
-    color: "#eff1f3"
+    color: AppTheme.background
+    palette.window: AppTheme.background
+    palette.button: AppTheme.raised
+    palette.buttonText: AppTheme.ink
+    palette.light: AppTheme.selected
+    palette.mid: AppTheme.line
+    palette.dark: AppTheme.subtle
+    palette.placeholderText: AppTheme.subtle
     font.pixelSize: 14
-    palette.windowText: "#193832"
-    palette.text: "#193832"
-    palette.base: "#f0f6f4"
-    palette.highlight: "#505ebb"
-    palette.highlightedText: "white"
+    palette.windowText: AppTheme.heading
+    palette.text: AppTheme.heading
+    palette.base: AppTheme.raised
+    palette.highlight: AppTheme.primary
+    palette.highlightedText: AppTheme.primaryText
     property int currentPage: 1
     readonly property int scrollClearance: 92 // Dock height, bottom inset and content margins
     signal switchGloveMode()
@@ -43,6 +50,11 @@ ApplicationWindow {
         }
     }
 
+    Settings {
+        id: appearance
+        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/appearance.ini"
+        Component.onCompleted: AppTheme.dark = String(value("darkMode", false)) === "true"
+    }
     Settings {
         id: appPreferences
         category: "AndroidPreview"
@@ -137,6 +149,17 @@ ApplicationWindow {
                     font.pixelSize: 27
                     font.bold: true
                 }
+                ThemeButton {
+                    id: themeButton
+                    objectName: "themeButton"
+                    anchors.right: menuButton.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    onClicked: {
+                        AppTheme.dark = !AppTheme.dark
+                        appearance.setValue("darkMode", AppTheme.dark)
+                        appearance.sync()
+                    }
+                }
                 ToolButton {
                     id: menuButton
                     anchors.right: parent.right
@@ -148,7 +171,7 @@ ApplicationWindow {
                     onClicked: mainMenu.visible ? mainMenu.close() : mainMenu.open()
                     background: Rectangle {
                         radius: 14
-                        color: menuButton.down || mainMenu.visible ? "#dce0e3" : window.color
+                        color: menuButton.down || mainMenu.visible ? AppTheme.pressed : window.color
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
                     contentItem: Item {
@@ -158,7 +181,7 @@ ApplicationWindow {
                             spacing: 5
                             Repeater {
                                 model: 4
-                                delegate: Rectangle { width: 3; height: 3; radius: 1.5; color: "#193832" }
+                                delegate: Rectangle { width: 3; height: 3; radius: 1.5; color: AppTheme.heading }
                             }
                         }
                     }
@@ -180,7 +203,7 @@ ApplicationWindow {
                                 radius: 15
                                 color: "#120b1920"
                             }
-                            Rectangle { anchors.fill: parent; radius: 14; color: "white" }
+                            Rectangle { anchors.fill: parent; radius: 14; color: AppTheme.surface }
                         }
                         MenuItem {
                             id: calibrationEntry
@@ -189,14 +212,14 @@ ApplicationWindow {
                             text: qsTr("设备校准")
                             contentItem: Label {
                                 text: calibrationEntry.text
-                                color: "#202624"
+                                color: AppTheme.ink
                                 verticalAlignment: Text.AlignVCenter
                                 font.pixelSize: 15
                             }
                             background: Rectangle {
                                 radius: 10
                                 color: calibrationEntry.down || (calibrationEntry.visualFocus && mainMenu.currentIndex === 0)
-                                    ? "#dce0e3" : "white"
+                                    ? AppTheme.pressed : AppTheme.surface
                                 Behavior on color { ColorAnimation { duration: 100 } }
                             }
                             onTriggered: {
@@ -466,7 +489,7 @@ ApplicationWindow {
         width: Math.min(parent.width - 32, 380)
         modal: true
         padding: 18
-        background: Rectangle { color: "white"; radius: 22 }
+        background: Rectangle { color: AppTheme.surface; radius: 22 }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 260 } }
         exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 200 } }
         contentItem: ColumnLayout {

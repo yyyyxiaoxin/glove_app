@@ -8,15 +8,15 @@ Rectangle {
     required property int currentIndex
     property real indicatorPosition: currentIndex
     property bool followGesture: false
-    property color accent: "#126e61"
+    property color accent: AppTheme.positive
     readonly property bool interacting: drag.pressed
     readonly property real cell: (width - 8) / Math.max(1, labels.length)
     signal selected(int index)
 
     implicitHeight: 48
     radius: height / 2
-    color: "#a6dce5e8"
-    border.color: "#88ffffff"
+    color: AppTheme.track
+    border.color: AppTheme.glassEdge
 
     Item {
         id: lens
@@ -43,10 +43,10 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            border.color: "white"
+            border.color: AppTheme.glassEdge
             gradient: Gradient {
-                GradientStop { position: 0; color: "white" }
-                GradientStop { position: 1; color: "#ddf8ffff" }
+                GradientStop { position: 0; color: AppTheme.selected }
+                GradientStop { position: 1; color: AppTheme.dark ? "#323c4c" : "#ddf8ffff" }
             }
         }
     }
@@ -67,7 +67,7 @@ Rectangle {
                 onClicked: bar.selected(index)
                 contentItem: Text {
                     text: tab.text
-                    color: Math.round(lens.position) === tab.index ? bar.accent : "#52636b"
+                    color: Math.round(lens.position) === tab.index ? bar.accent : AppTheme.muted
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter

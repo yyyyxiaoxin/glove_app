@@ -10,12 +10,12 @@ Button {
     Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     background: Rectangle {
         radius: height / 2
-        color: action.down ? "#dfe3f4" : "#eff1fa"
+        color: action.down ? AppTheme.actionPressed : AppTheme.action
         Behavior on color { ColorAnimation { duration: 130 } }
     }
     contentItem: Label {
         text: action.text
-        color: "#4456aa"
+        color: AppTheme.accent
         font.pixelSize: 14
         font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignHCenter

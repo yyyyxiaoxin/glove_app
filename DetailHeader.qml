@@ -29,7 +29,7 @@ ToolBar {
                 background: Rectangle {
                     radius: 15
                     color: backButton.feedbackActive || backButton.visualFocus
-                           ? "#dce0e3" : heading.surfaceColor
+                           ? AppTheme.pressed : heading.surfaceColor
                     Behavior on color { ColorAnimation { duration: 90 } }
                 }
                 contentItem: Item {
@@ -39,14 +39,14 @@ ToolBar {
                         height: 18
                         scale: backButton.feedbackActive ? 0.86 : 1
                         Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                        Rectangle { x: 2; y: 8; width: 15; height: 2; radius: 1; color: "#18342d" }
+                        Rectangle { x: 2; y: 8; width: 15; height: 2; radius: 1; color: AppTheme.heading }
                         Rectangle {
-                            x: 2; y: 8; width: 8; height: 2; radius: 1; color: "#18342d"
+                            x: 2; y: 8; width: 8; height: 2; radius: 1; color: AppTheme.heading
                             transformOrigin: Item.Left
                             rotation: -45
                         }
                         Rectangle {
-                            x: 2; y: 8; width: 8; height: 2; radius: 1; color: "#18342d"
+                            x: 2; y: 8; width: 8; height: 2; radius: 1; color: AppTheme.heading
                             transformOrigin: Item.Left
                             rotation: 45
                         }
@@ -56,7 +56,7 @@ ToolBar {
             Label {
                 Layout.fillWidth: true
                 text: heading.title
-                color: "#18342d"
+                color: AppTheme.heading
                 font.pixelSize: 23
                 font.bold: true
             }

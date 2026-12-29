@@ -14,10 +14,11 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: connection.implicitHeight + 36
         radius: 26
-        border.color: "#eeffffff"
+        border.color: AppTheme.glassEdge
         gradient: Gradient {
-            GradientStop { position: 0; color: panel.wifi.listening ? "#dfe6ff" : "#e3e8ef"; Behavior on color { ColorAnimation { duration: 230 } } }
-            GradientStop { position: 1; color: "white" }
+            GradientStop { position: 0; color: panel.wifi.listening
+                    ? (AppTheme.dark ? "#27304b" : "#dfe6ff") : AppTheme.track; Behavior on color { ColorAnimation { duration: 230 } } }
+            GradientStop { position: 1; color: AppTheme.surface }
         }
         ColumnLayout {
             id: connection
@@ -29,7 +30,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
                     Label { text: qsTr("接收姿态数据"); font.bold: true; font.pixelSize: 19 }
-                    Label { text: qsTr("UDP 48150  ·  GIM1  ·  50 Hz"); font.pixelSize: 12; color: "#566175" }
+                    Label { text: qsTr("UDP 48150  ·  GIM1  ·  50 Hz"); font.pixelSize: 12; color: AppTheme.muted }
                 }
                 Item { Layout.fillWidth: true }
                 Switch {
@@ -41,12 +42,12 @@ ColumnLayout {
                         implicitWidth: 50; implicitHeight: 30; radius: 15
                         x: listen.leftPadding
                         y: (listen.height - height) / 2
-                        color: listen.checked ? "#5669c4" : "#99a9af"
+                        color: listen.checked ? "#5669c4" : (AppTheme.dark ? "#566072" : "#99a9af")
                         Behavior on color { ColorAnimation { duration: 180 } }
                         Rectangle {
                             width: 24; height: 24; radius: 12; y: 3
                             x: 3 + 20 * listen.visualPosition
-                            color: "white"
+                            color: "#f8f9fd"
                             Behavior on x { enabled: !listen.down; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                     }
@@ -66,20 +67,20 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: 50
                         radius: 16
-                        border.color: "white"
-                        color: "#aaffffff"
+                        border.color: AppTheme.glassEdge
+                        color: AppTheme.dark ? "#88202735" : "#AAFFFFFF"
                         Row {
                             anchors.centerIn: parent
                             spacing: 6
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 7; height: 7; radius: 4
-                                color: side.seen ? "#5669c4" : "#93a2af"
+                                color: side.seen ? AppTheme.accent : AppTheme.subtle
                             }
                             Label { text: side.modelData; font.bold: true; font.pixelSize: 13 }
                             Label {
                                 text: !panel.wifi.listening ? qsTr("已关闭") : side.seen ? qsTr("已连接") : qsTr("等待中")
-                                color: side.seen ? "#4354a3" : "#596974"
+                                color: side.seen ? AppTheme.accent : AppTheme.muted
                                 font.pixelSize: 13
                             }
                         }
@@ -89,7 +90,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: panel.link.error ? "#aa403a" : "#52616b"
+                color: panel.link.error ? AppTheme.error : AppTheme.muted
                 text: panel.link.error || (!panel.wifi.listening ? qsTr("本机接收已关闭")
                     : panel.link.paired ? qsTr("正在接收双手同步帧")
                     : !panel.link.leftSeen && !panel.link.rightSeen ? qsTr("正在等待手套发送姿态数据")
@@ -108,7 +109,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 3
-                Label { text: qsTr("当前版本"); color: "#56666b"; font.pixelSize: 12 }
+                Label { text: qsTr("当前版本"); color: AppTheme.muted; font.pixelSize: 12 }
                 Label { text: panel.wifi.appVersion; font.pixelSize: 21; font.bold: true }
             }
             Item { Layout.fillWidth: true }

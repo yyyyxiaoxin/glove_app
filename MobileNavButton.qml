@@ -5,7 +5,7 @@ Button {
     id: control
     required property int iconIndex
     required property real selection
-    readonly property color accent: "#086f62"
+    readonly property color accent: AppTheme.dark ? "#88ebd2" : "#086f62"
     implicitHeight: 56
     padding: 0
     topPadding: 7
@@ -22,7 +22,7 @@ Button {
             Canvas {
                 id: glyph
                 anchors.fill: parent
-                property color neutral: "#596568"
+                property color neutral: AppTheme.muted
                 property color ink: Qt.rgba(neutral.r + (control.accent.r - neutral.r) * control.selection,
                                             neutral.g + (control.accent.g - neutral.g) * control.selection,
                                             neutral.b + (control.accent.b - neutral.b) * control.selection, 1)

@@ -76,7 +76,7 @@ GloveCard {
         width: Math.min(parent.width - 30, 420)
         padding: 18
         modal: true
-        background: Rectangle { color: "white"; radius: 22 }
+        background: Rectangle { color: AppTheme.surface; radius: 22 }
         enter: Transition {
             ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 240 }
@@ -98,9 +98,9 @@ GloveCard {
                 Layout.fillWidth: true
                 implicitHeight: 46
                 placeholderText: qsTr("热点名称")
-                color: "#203832"
-                placeholderTextColor: "#65756e"
-                background: Rectangle { color: "#f2f4f9"; radius: 12 }
+                color: AppTheme.heading
+                placeholderTextColor: AppTheme.muted
+                background: Rectangle { color: AppTheme.raised; radius: 12 }
                 onEditingFinished: {
                     if (activeFocus)
                         return
@@ -118,9 +118,9 @@ GloveCard {
                 placeholderText: qsTr("密码（开放网络留空）")
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                color: "#203832"
-                placeholderTextColor: "#65756e"
-                background: Rectangle { color: "#f2f4f9"; radius: 12 }
+                color: AppTheme.heading
+                placeholderTextColor: AppTheme.muted
+                background: Rectangle { color: AppTheme.raised; radius: 12 }
             }
             CheckBox { id: remember; text: qsTr("记住此 Wi-Fi 密码") }
             MobileButton {

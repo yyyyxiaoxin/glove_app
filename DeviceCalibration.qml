@@ -11,8 +11,8 @@ Page {
     readonly property var hands: [leftGlove, rightGlove]
     readonly property var statuses: [leftGlove.status, rightGlove.status]
     readonly property var handNames: [qsTr("左手"), qsTr("右手")]
-    readonly property color ink: "#18342d"
-    readonly property color muted: "#526963"
+    readonly property color ink: AppTheme.heading
+    readonly property color muted: AppTheme.muted
     signal back()
 
     background: Rectangle { color: page.surfaceColor }
@@ -78,7 +78,7 @@ Page {
                             text: calibration.metrics.error || ""
                             wrapMode: Text.Wrap
                             font.pixelSize: 12
-                            color: "#9b451f"
+                            color: AppTheme.warning
                         }
                     }
                 }

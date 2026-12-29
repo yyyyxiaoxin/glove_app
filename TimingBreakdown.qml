@@ -15,7 +15,7 @@ ColumnLayout {
         visible: !!details.result.voice_name
         text: qsTr("播报音色  %1").arg(details.result.voice_name || "")
         textFormat: Text.PlainText
-        color: "#6253a1"
+        color: AppTheme.purple
         font.weight: Font.DemiBold
         Layout.bottomMargin: 6
     }
@@ -34,13 +34,13 @@ ColumnLayout {
                 Layout.minimumWidth: 0
                 wrapMode: Text.Wrap
                 text: line.modelData[0]
-                color: "#56616e"
+                color: AppTheme.muted
                 font.pixelSize: 14
             }
             Label {
                 Layout.alignment: Qt.AlignRight
                 text: line.elapsed + " ms"
-                color: "#202938"
+                color: AppTheme.ink
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignRight
@@ -52,7 +52,7 @@ ColumnLayout {
         Layout.topMargin: 6
         wrapMode: Text.Wrap
         font.pixelSize: 12
-        color: "#657181"
+        color: AppTheme.muted
         visible: Sessions.duration(details.values.request_ms)
         text: qsTr("请求各项从同一时刻开始计时，耗时不能相加。千夏首包从服务端开始计时。")
     }
@@ -60,7 +60,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 10
         visible: Sessions.duration(details.values.gaps)
-        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("供数间隔超过 40 ms"); color: "#56616e" }
-        Label { text: (details.values.gaps ?? 0) + " 次"; color: details.values.gaps > 0 ? "#ad572a" : "#6253a1" }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("供数间隔超过 40 ms"); color: AppTheme.muted }
+        Label { text: (details.values.gaps ?? 0) + " 次"; color: details.values.gaps > 0 ? AppTheme.warning : AppTheme.purple }
     }
 }

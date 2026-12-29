@@ -77,8 +77,9 @@ Popup {
             height: overlay.origin.height + (popup.targetHeight - overlay.origin.height) * popup.progress
             radius: 22 + Math.min(1, popup.progress) * 4
             readonly property real whiteLevel: 0.9 + 0.1 * Math.min(1, popup.progress * 4)
-            color: Qt.rgba(whiteLevel, whiteLevel, whiteLevel, 1 - 0.14 * Math.min(1, popup.progress))
-            border.color: "#aaffffff"
+            color: AppTheme.dark ? Qt.alpha(AppTheme.background, 0.94)
+                 : Qt.rgba(whiteLevel, whiteLevel, whiteLevel, 1 - 0.14 * Math.min(1, popup.progress))
+            border.color: AppTheme.glassEdge
             clip: true
 
             MouseArea { anchors.fill: parent }
@@ -103,7 +104,7 @@ Popup {
                     Layout.fillWidth: true
                     text: popup.tileStatus
                     wrapMode: Text.Wrap
-                    color: "#586961"
+                    color: AppTheme.muted
                     font.pixelSize: 12
                 }
             }
@@ -131,7 +132,7 @@ Popup {
                         visible: popup.feature === 0
                         provision: popup.provision
                         glass: popup.glass
-                        color: "#66ffffff"
+                        color: AppTheme.dark ? AppTheme.surface : "#66ffffff"
                     }
                     ButtonControlPanel {
                         Layout.fillWidth: true
@@ -147,8 +148,8 @@ Popup {
                         visible: popup.feature === 1 && !popup.glass
                         implicitHeight: 114
                         radius: 20
-                        color: "#f3f5fc"
-                        border.color: "#e1e5f2"
+                        color: AppTheme.raised
+                        border.color: AppTheme.edge
                         readonly property int actual: popup.wifi.speakerVolume
                         readonly property bool online: actual >= 0 && popup.wifi.status.leftSeen
                         property int previous: 12
@@ -173,10 +174,10 @@ Popup {
                         RowLayout {
                             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 15; topMargin: 9 }
                             spacing: 8
-                            Label { text: qsTr("左手播报音量"); font.pixelSize: 16; font.bold: true; color: "#183331"; Layout.fillWidth: true }
+                            Label { text: qsTr("左手播报音量"); font.pixelSize: 16; font.bold: true; color: AppTheme.ink; Layout.fillWidth: true }
                             Label {
                                 text: volumeCard.online ? Math.round(volumeSlider.pressed ? volumeSlider.value : volumeCard.actual) + "%" : "—"
-                                font.pixelSize: 18; font.bold: true; color: "#505ebb"
+                                font.pixelSize: 18; font.bold: true; color: AppTheme.accent
                             }
                             Button {
                                 enabled: volumeCard.online
@@ -186,7 +187,7 @@ Popup {
                                     if (volumeCard.actual > 0) volumeCard.previous = volumeCard.actual
                                     volumeCard.apply(volumeCard.actual === 0 ? volumeCard.previous : 0)
                                 }
-                                background: Rectangle { radius: 14; color: parent.down ? "#dce1f7" : "#ffffff" }
+                                background: Rectangle { radius: 14; color: parent.down ? AppTheme.actionPressed : AppTheme.surface }
                             }
                         }
                         Slider {
@@ -199,18 +200,18 @@ Popup {
                             onMoved: volumeCard.apply(value)
                             background: Rectangle {
                                 x: volumeSlider.leftPadding; y: (volumeSlider.height-height)/2
-                                width: volumeSlider.availableWidth; height: 6; radius: 3; color: "#dadeef"
-                                Rectangle { width: volumeSlider.visualPosition*parent.width; height: 6; radius: 3; color: "#505ebb" }
+                                width: volumeSlider.availableWidth; height: 6; radius: 3; color: AppTheme.line
+                                Rectangle { width: volumeSlider.visualPosition*parent.width; height: 6; radius: 3; color: AppTheme.accent }
                             }
                             handle: Rectangle {
                                 x: volumeSlider.leftPadding+volumeSlider.visualPosition*(volumeSlider.availableWidth-width)
                                 y: (volumeSlider.height-height)/2; width: 22; height: 22; radius: 11
-                                color: "#ffffff"; border.width: 3; border.color: volumeSlider.enabled ? "#505ebb" : "#a6adc7"
+                                color: AppTheme.surface; border.width: 3; border.color: volumeSlider.enabled ? AppTheme.accent : "#a6adc7"
                             }
                         }
                         Label {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16; bottomMargin: 10 }
-                            font.pixelSize: 12; color: "#48665c"; elide: Text.ElideRight
+                            font.pixelSize: 12; color: AppTheme.muted; elide: Text.ElideRight
                             text: !popup.wifi.listening ? qsTr("请先开启本机接收") : !volumeCard.online ? qsTr("等待左手连接本机热点并上报音量")
                                 : volumeCard.actual === 0 ? qsTr("已静音") : qsTr("手语与中英翻译共用，左手自动保存")
                         }
@@ -231,7 +232,7 @@ Popup {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            color: "#50695f"
+                            color: AppTheme.muted
                             text: "本地音色支持中文，英文译文自动使用千夏。录制和播报结束后可切换。"
                         }
                     }
@@ -253,7 +254,7 @@ Popup {
                         }
                         Label {
                             Layout.fillWidth: true
-                            color: "#40584e"
+                            color: AppTheme.muted
                             text: "语速    0 最慢 · 2 默认 · 5 最快"
                         }
                         MobileSegments {
@@ -268,7 +269,7 @@ Popup {
                             Layout.fillWidth: true
                             Repeater {
                                 model: ["试听小新","试听小乐"]
-                                delegate: Button {
+                                delegate: MobileButton {
                                     required property int index
                                     required property string modelData
                                     Layout.fillWidth: true
@@ -283,7 +284,7 @@ Popup {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            color: "#50695f"
+                            color: AppTheme.muted
                             text: !speechCard.dataMap.fresh ? "等待左手连接"
                                 : speechCard.dataMap.speed === undefined ? "请更新左手固件以调节本地语音"
                                 : !speechCard.dataMap.dual ? "小乐语音包未加载，请检查左手语音分区"

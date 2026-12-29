@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 Button {
     id: control
     property bool primary: false
-    property color accent: "#505ebb"
+    property color accent: AppTheme.accent
     implicitHeight: 44
     leftPadding: 12
     rightPadding: 12
@@ -15,14 +15,14 @@ Button {
     contentItem: Text {
         text: control.text
         font: control.font
-        color: control.primary ? "white" : control.accent
+        color: control.primary ? AppTheme.primaryText : control.accent
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
     background: Rectangle {
         radius: 14
-        color: control.primary ? control.accent : control.down ? "#dce1f7" : "#eff1fc"
+        color: control.primary ? AppTheme.primary : control.down ? AppTheme.actionPressed : AppTheme.action
         Behavior on color { ColorAnimation { duration: 220 } }
     }
 }

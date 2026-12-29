@@ -5,7 +5,7 @@ import QtQuick.Effects
 Rectangle {
     id: splash
     signal finished()
-    color: "white"
+    color: AppTheme.dark ? AppTheme.background : "#FFFFFF"
     property real lettering: 0
 
     Item {
@@ -39,7 +39,7 @@ Rectangle {
                             anchors.verticalCenterOffset: 7 * (1 - letter.reveal)
                             text: letter.modelData
                             opacity: letter.reveal
-                            color: "#758a9b"
+                            color: AppTheme.subtle
                             font.family: "Noto Serif CJK SC"
                             font.weight: Font.Light
                             font.pixelSize: 22

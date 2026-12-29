@@ -33,11 +33,11 @@ Page {
     readonly property bool magneticExpanded: selectedChannel === 10
     property real magneticReveal: magneticExpanded ? 1 : 0
     readonly property int channelCount: 11
-    readonly property color ink: "#18342d"
-    readonly property color muted: "#526963"
-    readonly property var seriesColors: ["#11704c", "#694ba8"]
-    readonly property var seriesSoftColors: ["#a8d8b9", "#cabbe8"]
-    readonly property color accent: "#505ebb"
+    readonly property color ink: AppTheme.heading
+    readonly property color muted: AppTheme.muted
+    readonly property var seriesColors: [AppTheme.positive, AppTheme.purple]
+    readonly property var seriesSoftColors: AppTheme.dark ? ["#37675e", "#635785"] : ["#a8d8b9", "#cabbe8"]
+    readonly property color accent: AppTheme.accent
     readonly property var handNames: [qsTr("左手"), qsTr("右手")]
     property var frames: [[], []]
     readonly property var statuses: [leftGlove.status, rightGlove.status]
@@ -120,7 +120,7 @@ Page {
                     implicitHeight: chartContent.implicitHeight + 30
                     Layout.preferredHeight: viewport.cardHeight
                     radius: 22
-                    color: "white"
+                    color: AppTheme.surface
 
                     ColumnLayout {
                         id: chartContent
@@ -178,7 +178,7 @@ Page {
                                                 Label {
                                                     Layout.fillWidth: true
                                                     text: measure.value < 0 ? "—" : measure.value.toFixed(2)
-                                                    color: "#141916"
+                                                    color: AppTheme.ink
                                                     font.pixelSize: 25
                                                     font.bold: true
                                                     fontSizeMode: Text.HorizontalFit
@@ -255,7 +255,7 @@ Page {
                                 }
                             }
                         }
-                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e6eeea" }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: AppTheme.line }
 
                         ColumnLayout {
                             id: plotArea
@@ -302,7 +302,7 @@ Page {
                                     width: parent.width
                                     height: plot.rowHeight
                                     y: page.selectedChannel * height
-                                    color: "#f1f3fa"
+                                    color: AppTheme.raised
                                     radius: 7
                                     Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                 }
@@ -313,7 +313,7 @@ Page {
                                     width: 2
                                     height: plot.height - plot.rowHeight
                                     radius: 1
-                                    color: "#dee2ee"
+                                    color: AppTheme.line
                                 }
 
                                 Repeater {
@@ -350,7 +350,7 @@ Page {
                                                             width: parent.width
                                                             height: Math.max(4, Math.min(12, plot.rowHeight * 0.24))
                                                             radius: height / 2
-                                                            color: bar.status.channels[channel.index] === 0 ? "#ebd7d1" : "#e8eeeb"
+                                                            color: bar.status.channels[channel.index] === 0 ? (AppTheme.dark ? "#623e45" : "#ebd7d1") : AppTheme.line
 
                                                             Rectangle {
                                                                 x: bar.index === 0 ? track.width - width : 0
@@ -371,7 +371,7 @@ Page {
                                             x: plot.halfWidth + 24
                                             y: (parent.height - height) / 2 - (channel.selected ? 3 : 0)
                                             text: "IMU" + channel.index
-                                            color: channel.selected ? "#121b16" : page.muted
+                                            color: channel.selected ? AppTheme.ink : page.muted
                                             font.pixelSize: channel.selected ? 13 : 11
                                             font.bold: channel.selected
                                             Behavior on y { NumberAnimation { duration: 120 } }
@@ -391,15 +391,15 @@ Page {
                                     Rectangle {
                                         anchors.fill: parent
                                         anchors.topMargin: 2
-                                        color: "#d8def1"
+                                        color: AppTheme.action
                                         radius: 9
                                     }
                                     Rectangle {
                                         anchors.fill: parent
                                         anchors.bottomMargin: 2
                                         radius: 9
-                                        color: "white"
-                                        border.color: "#c0c9e8"
+                                        color: AppTheme.surface
+                                        border.color: AppTheme.dark ? "#4a5877" : "#c0c9e8"
                                     }
                                 }
 
@@ -632,7 +632,7 @@ Page {
                 onClicked: page.showView(index)
                 background: Rectangle {
                     radius: 10
-                    color: viewButton.checked || viewButton.down ? "#e3e7f8" : "transparent"
+                    color: viewButton.checked || viewButton.down ? AppTheme.action : "transparent"
                 }
                 contentItem: Item {
                     Row {

@@ -15,7 +15,7 @@ Rectangle {
     signal overviewSwipeMoved(real delta)
     signal overviewSwipeFinished(bool cancelled)
     radius: 23
-    color: "#e6e9ef"
+    color: AppTheme.dark ? "#262e39" : "#e6e9ef"
     function reset() {
         yaw = -18
         pitch = -12
@@ -48,7 +48,7 @@ Rectangle {
         anchors.margins: 13
         visible: root.viewMode !== 0
         text: root.viewMode === 1 ? qsTr("左手") : qsTr("右手")
-        color: "#24544d"
+        color: AppTheme.heading
         font.weight: Font.DemiBold
     }
     Item {

@@ -59,7 +59,7 @@ GloveCard {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         font.pixelSize: 12
-        color: "#546d68"
+        color: AppTheme.muted
         text: !panel.available ? (panel.glass ? "请连接并绑定眼镜" : "等待左手上报按键状态")
             : !panel.upgraded ? (panel.glass ? "远程短按需要更新眼镜固件" : "请更新左手固件")
             : panel.glass ? "点击 IO7 触发短按，长按实体键可切换页面" : panel.stateData.voice !== undefined ? "GPIO4 升调开始、降调结束。GPIO5 一声单词、两声长句。GPIO6 一声手语、两声中英翻译。" : panel.wifi.buttonStatus

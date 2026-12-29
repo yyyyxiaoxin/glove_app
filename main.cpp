@@ -1,6 +1,19 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#include <QQuickWindow>
+
+static void updateSystemBars(const QColor &background)
+{
+    const auto context = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>("org/example/handpose/GloveActivity",
+                                       "updateSystemBars", "(Landroid/content/Context;IZ)V",
+                                       context.object(), jint(background.rgba()),
+                                       jboolean(background.lightnessF() > 0.5));
+}
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -23,6 +36,10 @@ int main(int argc, char *argv[])
                               ? "Main" : "GloveDashboard");
 #elif defined(Q_OS_ANDROID)
     engine.loadFromModule("first_try", "GloveAndroid");
+    if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
+        updateSystemBars(window->color());
+        QObject::connect(window, &QQuickWindow::colorChanged, window, &updateSystemBars);
+    }
 #else
     engine.loadFromModule("first_try", "Main");
 #endif

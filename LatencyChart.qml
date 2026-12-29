@@ -51,14 +51,14 @@ Item {
         text: chart.inspecting ? (chart.current?.received || qsTr("第 %1 次").arg(chart.cursor + 1))
                                : (chart.playback ? qsTr("最近 %1 次播报") : qsTr("最近 %1 次识别")).arg(chart.count)
         font.pixelSize: 13
-        color: "#566775"
+        color: AppTheme.muted
         elide: Text.ElideLeft
     }
     Label {
         id: latency
         anchors.right: parent.right
         font.bold: true
-        color: "#6651a7"
+        color: AppTheme.purple
         text: (chart.value(chart.current) ?? "—") + " ms"
     }
     Canvas {
@@ -66,6 +66,10 @@ Item {
         y: 28
         width: chart.width; height: 106
         property var series: chart.samples
+        readonly property color grid: AppTheme.dark ? AppTheme.line : "#e9ebf0"
+        readonly property color curve: AppTheme.dark ? AppTheme.purple : "#8164cd"
+        onGridChanged: requestPaint()
+        onCurveChanged: requestPaint()
         onSeriesChanged: requestPaint()
         onWidthChanged: requestPaint()
         onPaint: {
@@ -73,7 +77,7 @@ Item {
             ctx.clearRect(0, 0, width, height)
             if (!series.length) return
             ctx.lineWidth = 1
-            ctx.strokeStyle = "#e9ebf0"
+            ctx.strokeStyle = grid
             for (let y = 8; y <= 96; y += 44) {
                 ctx.beginPath()
                 ctx.moveTo(0, y)
@@ -85,7 +89,7 @@ Item {
             for (let i = 1; i < series.length; ++i)
                 ctx.lineTo(chart.pointX(i), chart.pointY(i))
             ctx.lineJoin = "round"
-            ctx.strokeStyle = "#8164cd"
+            ctx.strokeStyle = curve
             ctx.lineWidth = 2.5
             ctx.stroke()
             ctx.lineTo(chart.pointX(series.length - 1), 96)
@@ -110,8 +114,8 @@ Item {
         x: chart.pointX(chart.cursor) - width / 2
         y: plot.y + chart.pointY(chart.cursor) - height / 2
         width: 12; height: 12; radius: 6
-        color: "#7955cf"
-        border.width: 2; border.color: "white"
+        color: plot.curve
+        border.width: 2; border.color: AppTheme.glassEdge
     }
     Label {
         anchors.bottom: parent.bottom
@@ -119,7 +123,7 @@ Item {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         font.pixelSize: 12
-        color: "#60717a"
+        color: AppTheme.muted
         text: chart.inspecting || chart.count === 1 ? (chart.current?.text || "")
               : qsTr("由早到晚 · 点击或拖动查看时延")
     }
@@ -175,15 +179,15 @@ Item {
         onClosed: chart.pinned = -1
         background: Rectangle {
             radius: 18
-            color: "#fcfafaff"
-            border.color: "#cbc5eb"
+            color: AppTheme.dark ? "#292a3c" : "#fcfafaff"
+            border.color: AppTheme.dark ? "#595476" : "#cbc5eb"
         }
         contentItem: ColumnLayout {
             spacing: 6
             RowLayout {
                 Layout.fillWidth: true
-                Label { Layout.fillWidth: true; text: qsTr("停录至开始播报"); font.pixelSize: 13; color: "#55408e" }
-                Label { text: (chart.value(chart.current) ?? "—") + " ms"; font.bold: true; font.pixelSize: 18; color: "#55408e" }
+                Label { Layout.fillWidth: true; text: qsTr("停录至开始播报"); font.pixelSize: 13; color: AppTheme.purple }
+                Label { text: (chart.value(chart.current) ?? "—") + " ms"; font.bold: true; font.pixelSize: 18; color: AppTheme.purple }
             }
             Label {
                 Layout.fillWidth: true
@@ -193,7 +197,7 @@ Item {
                 elide: Text.ElideRight
                 font.pixelSize: 13
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e1dff0" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: AppTheme.line }
             ScrollView {
                 id: breakdown
                 Layout.fillWidth: true

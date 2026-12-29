@@ -21,22 +21,22 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: wordBody.implicitHeight + 22
             radius: 15
-            color: "#f3f6f7"
+            color: AppTheme.raised
             ColumnLayout {
                 id: wordBody
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 13 }
                 spacing: 7
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: String(token.index + 1).padStart(2,"0"); color: "#647b77"; font.pixelSize: 12 }
+                    Label { text: String(token.index + 1).padStart(2,"0"); color: AppTheme.muted; font.pixelSize: 12 }
                     Label { Layout.fillWidth: true; text: token.modelData; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; font.pixelSize: 19; font.bold: true }
-                    Label { text: words.score(token.confidence); color: "#137558"; font.bold: true }
+                    Label { text: words.score(token.confidence); color: AppTheme.positive; font.bold: true }
                 }
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 5
                     radius: 3
-                    color: "#dfe8e6"
+                    color: AppTheme.line
                     Rectangle {
                         height: parent.height; radius: 3
                         color: "#26a488"
@@ -46,7 +46,7 @@ ColumnLayout {
                 }
                 Label {
                     Layout.fillWidth: true
-                    color: "#665a8e"
+                    color: AppTheme.purple
                     font.pixelSize: 12
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap

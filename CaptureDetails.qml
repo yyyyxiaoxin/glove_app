@@ -33,7 +33,7 @@ Page {
                 showDot: false
                 Label {
                     text: page.record.received || qsTr("时间未知")
-                    color: "#657181"
+                    color: AppTheme.muted
                     font.pixelSize: 13
                 }
                 Label {
@@ -43,7 +43,7 @@ Page {
                     wrapMode: Text.WrapAnywhere
                     font.pixelSize: 24
                     font.bold: true
-                    color: "#192432"
+                    color: AppTheme.ink
                 }
                 Label {
                     Layout.fillWidth: true
@@ -51,14 +51,14 @@ Page {
                     text: qsTr("原文  %1").arg(page.record.source || "")
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
-                    color: "#576779"
+                    color: AppTheme.muted
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { Layout.fillWidth: true; text: qsTr("停录至识别结果"); color: "#576779" }
+                    Label { Layout.fillWidth: true; text: qsTr("停录至识别结果"); color: AppTheme.muted }
                     Label {
                         text: Sessions.duration(page.record.latency_ms) ? page.record.latency_ms + " ms" : "—"
-                        color: "#584aa6"
+                        color: AppTheme.purple
                         font.pixelSize: 20
                         font.bold: true
                     }
@@ -81,7 +81,7 @@ Page {
                             implicitWidth: 4
                             implicitHeight: 21
                             radius: 2
-                            color: step.modelData.error ? "#cb5360" : ["#7985db","#9e70d3","#558ecf","#4ba3b9"][step.index % 4]
+                            color: step.modelData.error ? AppTheme.error : ["#7985db","#9e70d3","#558ecf","#4ba3b9"][step.index % 4]
                         }
                         Label {
                             Layout.fillWidth: true
@@ -89,11 +89,11 @@ Page {
                             wrapMode: Text.WrapAnywhere
                             textFormat: Text.PlainText
                             text: Sessions.phaseName(step.modelData.phase) + (step.modelData.error ? "\n" + step.modelData.error : "")
-                            color: "#263249"
+                            color: AppTheme.ink
                         }
                         Label {
                             text: (step.modelData.received || "").slice(11)
-                            color: "#617084"
+                            color: AppTheme.muted
                             font.pixelSize: 13
                         }
                     }
@@ -107,7 +107,7 @@ Page {
                 Label {
                     visible: !page.record.hasTiming
                     text: qsTr("本次采集未上报分项耗时")
-                    color: "#657181"
+                    color: AppTheme.muted
                 }
             }
             GloveCard {

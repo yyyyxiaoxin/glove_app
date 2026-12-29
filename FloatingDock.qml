@@ -56,10 +56,12 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        border.color: "#faffffff"
+        border.color: AppTheme.glassEdge
         gradient: Gradient {
-            GradientStop { position: 0; color: "#eaffffff" }
-            GradientStop { position: 1; color: dock.blurAvailable ? "#baf7fcfc" : "#fff7fcfc" }
+            GradientStop { position: 0; color: AppTheme.dark ? "#ef292f3a" : "#eaffffff" }
+            GradientStop { position: 1; color: AppTheme.dark
+                ? (dock.blurAvailable ? "#d01d222c" : "#1d222c")
+                : (dock.blurAvailable ? "#baf7fcfc" : "#fff7fcfc") }
         }
     }
     Rectangle {
@@ -68,10 +70,10 @@ Item {
         x: 6 + (dock.position + 0.5) * dock.slotWidth - width / 2
         height: parent.height - 8 - 3 * dock.stretch
         radius: height / 2
-        border.color: "#d6ffffff"
+        border.color: AppTheme.glassEdge
         gradient: Gradient {
-            GradientStop { position: 0; color: "#b0c5f7eb" }
-            GradientStop { position: 1; color: "#d4d7f2ed" }
+            GradientStop { position: 0; color: AppTheme.dark ? "#ce255048" : "#b0c5f7eb" }
+            GradientStop { position: 1; color: AppTheme.dark ? "#da213e40" : "#d4d7f2ed" }
         }
     }
     Row {

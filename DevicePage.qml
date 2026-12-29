@@ -35,11 +35,11 @@ ColumnLayout {
                 visible: power.isHand
                 anchors.verticalCenter: parent.verticalCenter
                 width: 7; height: 7; radius: 4
-                color: power.online ? power.handColor : "#98a3ad"
+                color: power.online ? power.handColor : AppTheme.subtle
             }
             Label {
                 text: power.heading
-                color: power.isHand ? "#34474b" : power.online ? "#137558" : "#586961"
+                color: power.isHand ? AppTheme.ink : power.online ? AppTheme.positive : AppTheme.muted
                 font.pixelSize: power.isHand ? 14 : 16
                 font.weight: power.isHand ? Font.DemiBold : Font.Normal
             }
@@ -54,9 +54,9 @@ ColumnLayout {
             text: !power.online ? "—" : power.invalid ? qsTr("电压异常")
                 : power.charging ? qsTr("充电中") : power.level >= 0 ? power.level + "%"
                 : power.mv > 4200 ? qsTr("检测中") : "—"
-            color: power.invalid ? "#ba3939" : power.charging ? "#137558"
-                : power.level < 0 ? "#586961" : power.level <= 10 ? "#ba3939"
-                : power.level <= 20 ? "#ad5800" : "#193631"
+            color: power.invalid ? AppTheme.error : power.charging ? AppTheme.positive
+                : power.level < 0 ? AppTheme.muted : power.level <= 10 ? AppTheme.error
+                : power.level <= 20 ? AppTheme.warning : AppTheme.heading
         }
         Label {
             Layout.fillWidth: true
@@ -65,7 +65,7 @@ ColumnLayout {
             text: !power.online ? power.fallback : power.mv <= 0 ? qsTr("等待电量")
                 : (power.mv / 1000).toFixed(3) + " V"
                   + (power.charging ? qsTr(" · 推测") : power.level >= 0 ? qsTr(" · 估算电量") : "")
-            color: power.isHand ? "#617079" : "#586961"
+            color: power.isHand ? AppTheme.muted : AppTheme.muted
             font.pixelSize: 12
         }
     }
@@ -157,7 +157,7 @@ ColumnLayout {
         minimumPixelSize: 16
         font.pixelSize: 22
         font.bold: true
-        color: "#183331"
+        color: AppTheme.ink
     }
     ColumnLayout {
         Layout.fillWidth: true
@@ -261,7 +261,7 @@ ColumnLayout {
                         width: 5
                         height: 5
                         radius: 3
-                        color: page.glass === (index === 1) ? page.tint : "#cbd8d3"
+                        color: page.glass === (index === 1) ? page.tint : AppTheme.line
                     }
                 }
             }
@@ -377,13 +377,13 @@ ColumnLayout {
                 width: rows.width
                 implicitHeight: statusHeader.implicitHeight + statusValues.implicitHeight + 42
                 radius: 22
-                color: "white"
+                color: AppTheme.surface
                 readonly property var stateData: page.wifi.cloud
                 readonly property bool live: !!stateData.fresh && stateData.voice !== undefined
                 readonly property string phase: live ? stateData.phase || "idle" : "offline"
-                readonly property color phaseColor: phase === "offline" ? "#687581"
-                    : phase === "error" ? "#bd3545" : phase === "recording" ? "#bc5123"
-                    : phase === "idle" || phase === "done" ? "#147667" : "#525cc2"
+                readonly property color phaseColor: phase === "offline" ? AppTheme.muted
+                    : phase === "error" ? AppTheme.error : phase === "recording" ? AppTheme.warning
+                    : phase === "idle" || phase === "done" ? AppTheme.positive : AppTheme.accent
 
                 RowLayout {
                     id: statusHeader
@@ -406,7 +406,7 @@ ColumnLayout {
                         text: qsTr("双手当前状态")
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
-                        color: "#19252c"
+                        color: AppTheme.ink
                         elide: Text.ElideRight
                     }
                     Rectangle {
@@ -448,7 +448,7 @@ ColumnLayout {
                                 visible: metric.index > 0
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 1; height: 30
-                                color: "#e8ecef"
+                                color: AppTheme.line
                             }
                             Column {
                                 id: reading
@@ -457,7 +457,7 @@ ColumnLayout {
                                 Label {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: metric.modelData
-                                    color: "#687580"
+                                    color: AppTheme.muted
                                     font.pixelSize: 12
                                 }
                                 Label {
@@ -468,7 +468,7 @@ ColumnLayout {
                                     minimumPixelSize: 13
                                     fontSizeMode: Text.HorizontalFit
                                     font.weight: Font.DemiBold
-                                    color: modeCard.live ? "#19252c" : "#88939e"
+                                    color: modeCard.live ? AppTheme.ink : AppTheme.subtle
                                     text: !modeCard.live ? "—" : [modeCard.stateData.translate ? "中英翻译" : "手语识别",
                                         modeCard.stateData.sentence ? "长句" : "单词",
                                         modeCard.stateData.voice ? (modeCard.stateData.timbre === undefined ? "ESP 本地" : modeCard.stateData.timbre ? "本地小乐" : "本地小新") : "千夏"][metric.index]
@@ -555,7 +555,7 @@ ColumnLayout {
                             Label {
                                 Layout.fillWidth: true
                                 text: featureTile.statusText
-                                color: "#586961"
+                                color: AppTheme.muted
                                 wrapMode: Text.Wrap
                                 font.pixelSize: 12
                             }
@@ -577,7 +577,7 @@ ColumnLayout {
                 visible: page.glass
                 width: rows.width
                 radius: 22
-                color: "white"
+                color: AppTheme.surface
                 implicitHeight: Math.max(208, glassBody.implicitHeight + 32)
                 ColumnLayout {
                     id: glassBody
@@ -598,14 +598,14 @@ ColumnLayout {
                                 Layout.preferredWidth: index === 2 ? 115 : 88
                                 implicitHeight: 36
                                 radius: 12
-                                color: selected ? "#505ebb" : "#f0f2fa"
+                                color: selected ? AppTheme.primary : AppTheme.raised
                                 Behavior on color { ColorAnimation { duration: 180 } }
                                 Label {
                                     anchors.fill: parent
                                     text: stateChip.modelData
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
-                                    color: stateChip.selected ? "white" : "#516961"
+                                    color: stateChip.selected ? AppTheme.primaryText : AppTheme.muted
                                     font.bold: stateChip.selected
                                     font.pixelSize: 13
                                 }
@@ -626,7 +626,7 @@ ColumnLayout {
                         text: page.live ? (page.board.recording ? "正在转写    " : "最近转写    ") + (page.board.text || "暂无转写") : "等待眼镜连接"
                         font.pixelSize: 15
                     }
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#e5ece9" }
+                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: AppTheme.line }
                     RowLayout {
                         Layout.fillWidth: true
                         Repeater {
@@ -637,7 +637,7 @@ ColumnLayout {
                                 required property int index
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
-                                Label { text: sensor.modelData; color: sensor.index ? "#7250a4" : "#137558"; font.pixelSize: 12 }
+                                Label { text: sensor.modelData; color: sensor.index ? AppTheme.purple : AppTheme.positive; font.pixelSize: 12 }
                                 Label {
                                     Layout.fillWidth: true
                                     text: page.axes(sensor.index*3).replace(/ +/g, " ")
@@ -671,7 +671,7 @@ ColumnLayout {
                     spacing: 9
                     RowLayout {
                         Label { Layout.fillWidth: true; text: dataTile.text; font.pixelSize: 17; font.weight: Font.Medium }
-                        Label { text: "›"; color: "#63717a"; font.pixelSize: 20 }
+                        Label { text: "›"; color: AppTheme.muted; font.pixelSize: 20 }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -696,14 +696,14 @@ ColumnLayout {
                                     wrapMode: Text.Wrap
                                     text: qsTr("归零 %1/11")
                                         .arg(summary.metrics.calibrated)
-                                    color: "#566569"
+                                    color: AppTheme.muted
                                     font.pixelSize: 12
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
                                     implicitHeight: 7
                                     radius: 4
-                                    color: "#edf1f2"
+                                    color: AppTheme.line
                                     Rectangle {
                                         height: parent.height
                                         width: parent.width * summary.metrics.valid / 11
@@ -715,7 +715,7 @@ ColumnLayout {
                             }
                         }
                     }
-                    Label { text: qsTr("查看 22 路 IMU 实时数据"); color: "#48665f"; font.pixelSize: 12 }
+                    Label { text: qsTr("查看 22 路 IMU 实时数据"); color: AppTheme.muted; font.pixelSize: 12 }
                 }
             }
         }
@@ -785,7 +785,7 @@ ColumnLayout {
         }
         background: Rectangle {
             radius: 22
-            color: surface.showingPress ? "#e2e5e8" : "white"
+            color: surface.showingPress ? AppTheme.pressed : AppTheme.surface
             Behavior on color { ColorAnimation { duration: 85 } }
         }
         onClicked: if (!pressFeedback.running) {

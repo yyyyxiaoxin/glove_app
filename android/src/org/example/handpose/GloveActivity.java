@@ -3,6 +3,9 @@ package org.example.handpose;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.view.HapticFeedbackConstants;
+import android.view.Window;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import org.qtproject.qt.android.bindings.QtActivity;
@@ -10,6 +13,22 @@ import org.qtproject.qt.android.bindings.QtActivity;
 public final class GloveActivity extends QtActivity {
     private static final int BLUETOOTH_PERMISSION_REQUEST = 811;
     private Consumer<Boolean> permissionResult;
+
+    public static void updateSystemBars(Context context, int color, boolean light) {
+        if (context instanceof GloveActivity activity) {
+            activity.runOnUiThread(() -> {
+                Window window = activity.getWindow();
+                if (android.os.Build.VERSION.SDK_INT < 35) {
+                    window.setStatusBarColor(color);
+                    window.setNavigationBarColor(color);
+                }
+                WindowInsetsControllerCompat controller =
+                        WindowCompat.getInsetsController(window, window.getDecorView());
+                controller.setAppearanceLightStatusBars(light);
+                controller.setAppearanceLightNavigationBars(light);
+            });
+        }
+    }
 
     public static void cardDragFeedback(Context context) {
         if (context instanceof GloveActivity activity) {

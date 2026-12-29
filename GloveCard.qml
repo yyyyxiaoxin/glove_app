@@ -9,9 +9,9 @@ Rectangle {
     property color accent: "#178681"
     property color tint: "#e6f5f3"
     default property alias content: body.data
-    color: "#ffffff"
+    color: AppTheme.surface
     radius: 22
-    border.color: "#eceef0"
+    border.color: AppTheme.edge
     implicitHeight: body.implicitHeight + 36
 
     ColumnLayout {
@@ -33,7 +33,7 @@ Rectangle {
             }
             Label {
                 text: card.title
-                color: "#172126"
+                color: AppTheme.dark ? AppTheme.ink : "#172126"
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
             }

@@ -6,16 +6,20 @@ Rectangle {
     implicitWidth: 42
     implicitHeight: 42
     radius: 14
-    color: feature === 0 ? "#e5eefb" : "#eceafb"
+    color: feature === 0 ? (AppTheme.dark ? "#283955" : "#e5eefb")
+                         : (AppTheme.dark ? "#352f50" : "#eceafb")
 
     Canvas {
         anchors.centerIn: parent
         width: 22
         height: 22
+        readonly property color ink: icon.feature === 0 ? (AppTheme.dark ? "#9dc5ff" : "#375f9a")
+                                                       : (AppTheme.dark ? AppTheme.purple : "#584da2")
+        onInkChanged: requestPaint()
         onPaint: {
             const ctx = getContext("2d")
             ctx.clearRect(0, 0, width, height)
-            ctx.strokeStyle = icon.feature === 0 ? "#375f9a" : "#584da2"
+            ctx.strokeStyle = ink
             ctx.lineWidth = 1.6
             ctx.lineCap = "round"
             ctx.lineJoin = "round"

@@ -14,14 +14,14 @@ Rectangle {
     signal activated(int index)
     implicitHeight: 44
     radius: 22
-    color: "#e3e7e9"
+    color: AppTheme.track
     Rectangle {
         x: 3 + bar.indicatorPosition * width
         y: 3
         width: (bar.width - 6) / bar.labels.length
         height: bar.height - 6
         radius: height / 2
-        color: "white"
+        color: AppTheme.selected
         Behavior on x {
             enabled: bar.animateIndicator
             NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
@@ -46,7 +46,7 @@ Rectangle {
                     text: button.text
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: bar.currentIndex === button.index ? "#1e3734" : "#586369"
+                    color: bar.currentIndex === button.index ? AppTheme.heading : AppTheme.muted
                     font.weight: Font.DemiBold
                 }
                 onClicked: bar.activated(index)
